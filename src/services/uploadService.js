@@ -7,6 +7,7 @@ import {
 import { checkRateLimit } from '../utils/rateLimiter';
 import { createThumbnail, thumbPathFor } from '../utils/thumbnail';
 import { logError } from './errorLogger';
+import { grantEventAccess } from './eventAccessService';
 
 // Mobile networks (and the proxy in front of Storage) occasionally drop an
 // upload with a 5xx — seen in production as a one-off "HTTP 520" that
@@ -45,24 +46,114 @@ export const uploadWithRetry = async (upload, delays = RETRY_DELAYS_MS) => {
   return result;
 };
 
+// Marks failures that retrying can never fix (e.g. the phone has discarded
+// the photo's bytes), so the camera screen stops re-queuing them forever.
+const permanentError = (message) => {
+  const error = new Error(message);
+  error.permanent = true;
+  return error;
+};
+
+// Copies the photo's bytes into memory *now*. On iOS Safari and some Android
+// browsers a picked/captured File is only a handle to a temp file; once the
+// tab has been backgrounded the handle can go stale and silently upload as
+// zero bytes ("No content provided") or fail to read at all ("Failed to read
+// file"). Seen in production at the first wedding: the same few photos were
+// re-sent for hours, always failing. Snapshotting up front turns that into
+// one clear, final error instead of an endless retry loop.
+const readBytes = (file) =>
+  typeof file.arrayBuffer === 'function'
+    ? file.arrayBuffer()
+    : new Promise((resolve, reject) => {
+        // Older Safari (< 14) has no Blob.arrayBuffer().
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = () => reject(reader.error);
+        reader.readAsArrayBuffer(file);
+      });
+
+export const snapshotFile = async (file) => {
+  let buffer;
+  try {
+    buffer = await readBytes(file);
+  } catch {
+    throw permanentError(
+      'This photo is no longer available on your device. Please take it again.'
+    );
+  }
+  if (!buffer || buffer.byteLength === 0) {
+    throw permanentError(
+      'This photo is no longer available on your device. Please take it again.'
+    );
+  }
+  return new File([buffer], file.name, {
+    type: file.type,
+    lastModified: file.lastModified,
+  });
+};
+
+// Storage/DB writes only pass RLS for a signed-in user. If this tab lost its
+// session (seen in production: iPhones whose guest session was missing, so
+// uploads went out as `anon` and every one failed with "new row violates
+// row-level security policy"), quietly start a fresh guest session and
+// re-join the event rather than failing the photo. Returns the user id that
+// must own the upload.
+export const ensureUploadSession = async (eventId, userId) => {
+  const {
+    data: { session },
+  } = await supabase.auth.getSession();
+
+  let activeId = session?.user?.id;
+
+  if (!activeId) {
+    const { data, error } = await supabase.auth.signInAnonymously();
+    if (error || !data?.user) {
+      throw new Error(
+        'Your session expired and could not be restored. Please reload the page.'
+      );
+    }
+    activeId = data.user.id;
+    logError('uploadImage:sessionRecovered', new Error('No session at upload; started a new guest session'), {
+      eventId,
+      userId,
+      severity: 'warning',
+    });
+  }
+
+  if (activeId !== userId) {
+    await grantEventAccess(eventId, activeId, 'upload');
+  }
+
+  return activeId;
+};
+
 export const uploadImage = async (
   file,
   eventId,
-  userId,
+  requestedUserId,
   onProgress = null,
   uploaderName = null
 ) => {
   // Tracks which step we were on so a failure log says exactly where it
   // broke (cap check vs. storage upload vs. DB insert), not just "it failed".
   let stage = 'validate';
+  let userId = requestedUserId;
 
   try {
     checkRateLimit();
 
+    // Read the bytes first, while the browser still has them (see snapshotFile).
+    stage = 'snapshot';
+    file = await snapshotFile(file);
+
+    stage = 'validate';
     const validationErrors = validateImage(file);
     if (validationErrors.length > 0) {
       throw new Error(validationErrors.join(', '));
     }
+
+    stage = 'session';
+    userId = await ensureUploadSession(eventId, requestedUserId);
 
     // Fail fast with a friendly message if this guest is already at their
     // event's per-guest photo limit — the real enforcement is a DB trigger
@@ -212,6 +303,7 @@ export const uploadImage = async (
     return {
       success: false,
       error: error.message,
+      permanent: error.permanent === true,
     };
   }
 };

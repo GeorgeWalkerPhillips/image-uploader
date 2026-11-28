@@ -282,6 +282,12 @@ function CameraCapture() {
           setMyUploadCount((prev) => prev + 1);
           refreshGuestCount();
           deletePendingUpload(item.id);
+        } else if (result.permanent) {
+          // The phone no longer has this photo's data; retrying can never
+          // work and would loop on every foreground/online event forever.
+          toast.error(result.error);
+          setPendingUploads((prev) => prev.filter((p) => p.id !== item.id));
+          deletePendingUpload(item.id);
         } else {
           toast.error(`Upload failed: ${result.error}`);
           setPendingUploads((prev) =>
