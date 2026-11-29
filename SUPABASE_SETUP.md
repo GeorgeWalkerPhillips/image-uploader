@@ -179,6 +179,14 @@ file):
     Apply after item 26. Deploy the function, set the `OPS_ALERT_EMAIL` secret and the
     `reconcile_paid_events_function_url` Vault secret first (see `PAYMENT_SETUP.md`,
     "Self-healing reconciler"). `reconcile-paid-events.verify.sql` is the rolled-back check.
+28. `unpaid-event-nudges-2026-11.sql` — nudge emails for events created but never paid:
+    `event_nudges` table, `unpaid_event_nudge_candidates()` (service_role only) and a
+    daily pg_cron job calling the `nudge-unpaid-events` Edge Function (max two emails
+    per event: ~24h after creation, and within 7 days of the event). Deploy the function
+    first, set the `NUDGE_REPLY_TO` secret (the function sends nothing without it) and the
+    `nudge_unpaid_events_function_url` Vault secret. Before applying, record any organizer
+    you have already contacted by hand (see the comment at the top of the file). Needs
+    `reviewer-security` before it is applied.
 
 Files 1-9 must be applied for the app to work — signup, event creation,
 guest joining, organizers seeing their own event's gallery, per-guest
