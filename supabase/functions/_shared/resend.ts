@@ -16,10 +16,12 @@ export async function sendEmail({
   to,
   subject,
   html,
+  replyTo,
 }: {
   to: string;
   subject: string;
   html: string;
+  replyTo?: string;
 }) {
   const response = await fetch("https://api.resend.com/emails", {
     method: "POST",
@@ -32,6 +34,7 @@ export async function sendEmail({
       to,
       subject,
       html,
+      ...(replyTo ? { reply_to: replyTo } : {}),
     }),
   });
 
