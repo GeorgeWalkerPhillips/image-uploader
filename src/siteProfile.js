@@ -12,7 +12,7 @@ export const SITE_NAME = 'Valere';
 export const ORG_ID = `${SITE_URL}/#organization`;
 export const WEBSITE_ID = `${SITE_URL}/#website`;
 export const PHOTO_APP_ID = `${SITE_URL}/#photo-app`;
-export const LOGO_URL = `${SITE_URL}/logo512.png`;
+export const LOGO_URL = `${SITE_URL}/og-icon.png`;
 
 // One sentence that separates this Valere from the other businesses that share
 // the name. Reused in the Organization description, the About page and llms.txt.
@@ -37,7 +37,7 @@ export const organizationNode = (profiles = SOCIAL_PROFILES) => ({
   '@id': ORG_ID,
   name: SITE_NAME,
   url: `${SITE_URL}/`,
-  logo: { '@type': 'ImageObject', url: LOGO_URL, width: 512, height: 512 },
+  logo: { '@type': 'ImageObject', url: LOGO_URL, width: 1200, height: 1200 },
   description: DISAMBIGUATION,
   areaServed: 'ZA',
   contactPoint: {

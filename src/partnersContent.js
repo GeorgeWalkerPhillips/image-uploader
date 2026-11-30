@@ -96,9 +96,9 @@ export const BREADCRUMB_JSON_LD = {
 };
 
 export const PARTNERS_OG_IMAGE = {
-  url: `${SITE_URL}/logo512.png`,
-  width: 512,
-  height: 512,
+  url: `${SITE_URL}/og-icon.png`,
+  width: 1200,
+  height: 1200,
   alt: 'Valere wedding photo sharing logo',
 };
 

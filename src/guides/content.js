@@ -579,9 +579,9 @@ export const GUIDE_BLURBS = {
 };
 
 export const OG_IMAGE = {
-  url: `${SITE_URL}/logo512.png`,
-  width: 512,
-  height: 512,
+  url: `${SITE_URL}/og-icon.png`,
+  width: 1200,
+  height: 1200,
   alt: 'Valere logo',
 };
 
