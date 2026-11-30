@@ -8,7 +8,8 @@ import { referralLink } from './components/PartnerPanel';
 import { useAuth } from './context/AuthContext';
 import * as service from './services/referralService';
 import { safeNextPath } from './utils/postAuthRedirect';
-import { FAQ_ITEMS, PARTNERS_URL } from './partnersContent';
+import { FAQ_ITEMS, PARTNERS_DESCRIPTION, PARTNERS_H1, PARTNERS_TITLE, PARTNERS_URL } from './partnersContent';
+import { POSTS } from './blog/content';
 import { BANNED, expectLinksResolve, expectSiteGraph, ldBlocks, metaContent } from './testUtils/seoHelpers';
 
 jest.mock('./supabaseClient', () => ({ supabase: {} }));
@@ -66,6 +67,29 @@ describe('public page (signed out)', () => {
     FAQ_ITEMS.forEach((i) => expect(screen.getByRole('heading', { name: i.q })).toBeInTheDocument());
     expect(metaContent('link[rel="canonical"]') ?? document.head.querySelector('link[rel="canonical"]').getAttribute('href')).toBe(PARTNERS_URL);
     expectLinksResolve(container);
+  });
+
+  it('has intent-led SEO fields, the planned H2s, a described image and links to guides, posts and pricing', () => {
+    expect(PARTNERS_TITLE.length).toBeLessThanOrEqual(60);
+    expect(PARTNERS_DESCRIPTION.length).toBeLessThanOrEqual(155);
+    expect(PARTNERS_TITLE).toMatch(/referral program South Africa/i);
+    expect(PARTNERS_DESCRIPTION).toMatch(/earn commission referring couples/i);
+    const { container } = renderAt();
+    expect(container.querySelector('h1').textContent).toBe(PARTNERS_H1);
+    const h2s = Array.from(container.querySelectorAll('main h2')).map((h) => h.textContent);
+    ['How the referral commission works', 'Who the partner program is for', 'What couples get with Valere', 'How you get paid', 'Partner questions answered'].forEach((h) =>
+      expect(h2s).toContain(h)
+    );
+    container.querySelectorAll('main img').forEach((img) => {
+      expect(img.getAttribute('alt').length).toBeGreaterThan(20);
+      expect(Number(img.getAttribute('width'))).toBeGreaterThan(0);
+      expect(Number(img.getAttribute('height'))).toBeGreaterThan(0);
+    });
+    const hrefs = Array.from(container.querySelectorAll('main a')).map((a) => a.getAttribute('href'));
+    expect(hrefs).toEqual(expect.arrayContaining(['/guides', '/#pricing', '/blog']));
+    POSTS.filter((p) => /photographer|client-guide/.test(p.slug)).forEach((p) => expect(hrefs).toContain(p.path));
+    const crumb = ldBlocks(container).find((b) => b['@type'] === 'BreadcrumbList');
+    expect(crumb.itemListElement.map((i) => i.name)).toEqual(['Home', 'Partners']);
   });
 
   it('sends Apply to login with a safe next that returns to ?apply=1', () => {

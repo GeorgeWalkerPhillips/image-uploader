@@ -38,6 +38,8 @@ const ROUTES = [
   ...[
     'wedding-qr-code-sign-wording',
     'wedding-day-guest-photo-plan',
+    'wedding-photographer-extra-income-guest-photos',
+    'guest-photo-qr-code-client-guide-checklist',
   ].map((slug) => ({ path: `/blog/${slug}`, outFile: path.join('blog', slug, 'index.html') })),
 ];
 

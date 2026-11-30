@@ -15,10 +15,18 @@ describe('sitemap.xml', () => {
   const xml = read('public', 'sitemap.xml');
   const locs = [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]);
 
-  it.each(ROUTES)('contains %s with lastmod 2026-10-20', (route) => {
+  // Posts carry their own publish date; the other routes were last changed on 2026-10-20.
+  // The blog index changes whenever a post is added, so it takes the newest post's date.
+  const newestPost = POSTS.map((p) => p.dateModified).sort().pop();
+  const expectedLastmod = (route) => {
+    const post = POSTS.find((p) => p.path === route);
+    if (post) return post.dateModified;
+    return route === BLOG_PATH ? newestPost : '2026-10-20';
+  };
+  it.each(ROUTES)('contains %s with the expected lastmod', (route) => {
     expect(locs).toContain(`${SITE_URL}${route}`);
     const block = xml.slice(xml.indexOf(`<loc>${SITE_URL}${route}</loc>`));
-    expect(block.slice(0, block.indexOf('</url>'))).toContain('<lastmod>2026-10-20</lastmod>');
+    expect(block.slice(0, block.indexOf('</url>'))).toContain(`<lastmod>${expectedLastmod(route)}</lastmod>`);
   });
 
   it('contains /partners', () => {

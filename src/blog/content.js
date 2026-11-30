@@ -14,6 +14,7 @@
 import { TIERS } from '../services/pricingTiers';
 import { zar } from '../guides/content';
 import { SITE_URL } from '../siteProfile';
+import { COMMISSION_PERCENT } from '../partnersContent';
 
 export const BLOG_PATH = '/blog';
 export const BLOG_URL = `${SITE_URL}${BLOG_PATH}`;
@@ -21,13 +22,13 @@ export const BLOG_URL = `${SITE_URL}${BLOG_PATH}`;
 export const BLOG_INDEX = {
   title: 'Wedding Photo Ideas and Plans for Couples | Valere Blog',
   description:
-    'Short, practical posts for South African couples on getting guests to share their wedding photos: sign wording, timing and what to say on the day.',
+    'Practical posts for South African couples, photographers and planners on getting wedding guests to share photos: QR signs, timing and client guides.',
   h1: 'The Valere blog',
   intro:
-    'Short, practical posts for couples who want their guests’ photos as well as the professional ones. Valere is mentioned where it is a practical option, and labelled as our product when it is.',
+    'Short, practical posts for couples who want their guests’ photos as well as the professional ones, and for photographers and planners who want to help them. Valere is mentioned where it is a practical option, and labelled as our product when it is.',
 };
 
-const { free, starter, unlimited } = TIERS;
+const { free, starter, growth, unlimited } = TIERS;
 const price = (t) => zar(t.amountCents / 100);
 
 // One honest sentence about the product, with every figure from pricingTiers.
@@ -294,7 +295,213 @@ const POST_PHOTO_PLAN = {
   relatedGuides: ['collect-wedding-guest-photos-qr-code', 'delegate-wedding-tasks-wedding-party'],
 };
 
-export const POSTS = [POST_QR_SIGN, POST_PHOTO_PLAN].map((p) => ({
+// Commission on one paid event at the program rate, e.g. 15% of R399 = R59,85.
+const commission = (t) => `R${((t.amountCents * COMMISSION_PERCENT) / 10000).toFixed(2).replace('.', ',')}`;
+
+const POST_PHOTOGRAPHER_INCOME = {
+  slug: 'wedding-photographer-extra-income-guest-photos',
+  metaTitle: 'Extra Income for Wedding Photographers | Valere Partners',
+  metaDescription:
+    'How a South African wedding photographer can earn commission by recommending guest photo sharing to couples, what to tell them and what to be honest about.',
+  h1: 'How wedding photographers can earn extra income by recommending guest photo sharing',
+  summary: 'A no-cost way to earn commission on a tool your couples already ask about, what to say to them and the limits to be upfront about.',
+  datePublished: '2026-11-30',
+  dateModified: '2026-11-30',
+  readMinutes: 5,
+  intro: `Couples often ask their photographer what to do about all the photos their guests take. If you already point them to a way to collect those photos, you can do it through a referral program and earn commission at no cost to you or to the couple. The Valere partner program pays ${COMMISSION_PERCENT}% of each paid event a couple books through your link. This post covers how it works, what to tell couples and what to be honest about.`,
+  takeaways: [
+    'It costs nothing to join, and couples pay the normal price with no discount and no extra fee.',
+    `You earn ${COMMISSION_PERCENT}% of each paid event booked through your link. Free events earn nothing.`,
+    'Tell couples you earn commission. It keeps the recommendation honest.',
+    'Guest photos sit alongside your work. They do not replace it.',
+    'Treat it as a small bonus on a recommendation you would make anyway, not as a business plan.',
+  ],
+  sections: [
+    {
+      h2: 'Why guest photos already come up with your couples',
+      blocks: [
+        { type: 'p', text: 'Almost every couple wonders how to gather the photos their guests take. Guests have phones in hand all day, and the best candid moments often come from the dance floor, the kids’ table or the back row, places a photographer cannot be at once. Couples ask you because they trust your view on photos. A clear answer helps them, and it is a natural moment to mention a tool.' },
+      ],
+    },
+    {
+      h2: 'How the partner commission works',
+      blocks: [
+        { type: 'ol', items: [
+          'Apply for free with a Valere account. Each application is approved by hand, so it can take a little while.',
+          'Once approved, you get a personal link and QR code.',
+          'Share them in your welcome email, client guide or on a printed card.',
+          `When a couple opens your link and later books a paid event, you earn ${COMMISSION_PERCENT}% of that sale.`,
+          'Commission is paid monthly by EFT for events that have been paid for.',
+        ] },
+        { type: 'p', text: `At the ${COMMISSION_PERCENT}% program rate, one paid event works out like this. These are examples of the sums, not a forecast of what you will earn, and your dashboard shows the rate on your own account.` },
+        { type: 'table',
+          caption: `Commission on one paid event at ${COMMISSION_PERCENT}%`,
+          head: ['Plan', 'Couple pays', 'You earn'],
+          rows: [starter, growth, unlimited].map((t) => [t.name, price(t), commission(t)]) },
+      ],
+    },
+    {
+      h2: 'What to tell couples',
+      blocks: [
+        { type: 'p', text: 'Keep it short and true. You are recommending a tool, not selling one. A message you can adapt:' },
+        { type: 'ul', items: [
+          '“Your guests will take lots of photos. This lets them add them to one shared gallery by scanning a QR code. There is no app to install and no sign-up for them.”',
+          '“Your first event is free for a small group, so you can try it before you decide.”',
+          '“I earn a small commission if you book a paid event through my link, at no extra cost to you.”',
+          '“It sits alongside my photos. It does not replace them.”',
+        ] },
+        { type: 'p', text: 'Couples who finish setting it up will also need to remind guests on the day. Point them to the [wedding-day guest photo plan](/blog/wedding-day-guest-photo-plan) and [what to write on the QR sign](/blog/wedding-qr-code-sign-wording).' },
+      ],
+    },
+    {
+      h2: 'What to be honest about',
+      blocks: [
+        { type: 'ul', items: [
+          'Say you earn commission. Couples can accept that, and may resent finding out later.',
+          'Free events do not earn commission, so a couple who stays on the free plan earns you nothing.',
+          'Attribution uses the browser. The link’s code is remembered for 30 days, and if a couple clears their browser data or creates the event on another device, the link may not be recorded.',
+          'Commission is recorded only if you are already approved when the event is paid.',
+          'Nobody can promise how many couples will book. Do not quote a figure to anyone.',
+        ] },
+      ],
+    },
+    {
+      h2: 'Protecting your own work',
+      blocks: [
+        { type: 'p', text: 'Guest photos complement a professional gallery. They catch candid moments and angles you cannot cover while you are shooting portraits and the formal shots. Say so to your couples, and let them know the guest gallery is separate from what you deliver. If you worry about how guests might use the day, talk to the couple about it before the wedding.' },
+      ],
+    },
+    {
+      h2: 'How to get started',
+      blocks: [
+        { type: 'p', text: 'Read the [Valere partner program](/partners) for the full terms and FAQ, then apply. While you wait, look through the [guide to collecting guest photos with a QR code](/guides/collect-wedding-guest-photos-qr-code) so you can answer your couples’ questions. When you are approved, see [how to add a guest photo QR code to your client guide](/blog/guest-photo-qr-code-client-guide-checklist).' },
+      ],
+    },
+    {
+      h2: 'Where Valere fits (our product)',
+      blocks: [
+        { type: 'product', title: 'Valere is the product behind the program', paragraphs: [
+          `Guests scan a QR code and upload from their phone browser with no app or account, and the couple downloads every photo as one ZIP. ${valerePrice}`,
+        ] },
+      ],
+    },
+  ],
+  faq: [
+    { q: 'Does it cost a wedding photographer anything to join?', a: 'No. Creating an account and applying is free, and there is nothing to buy.' },
+    { q: 'How much commission can a photographer earn?', a: `The program rate is ${COMMISSION_PERCENT}% of the price of each paid event booked through your link, and there is no cap. Free events earn nothing, and the number of couples who book is not something anyone can promise.` },
+    { q: 'Should I tell couples I earn commission?', a: 'Yes. A recommendation is more useful when the couple knows about the commission. Say it in one sentence, and say they pay the same price as everyone else.' },
+    { q: 'Will guest photo sharing replace my photography?', a: 'No. It collects the photos guests take on their own phones. You still cover the portraits, the formal shots and the story of the day.' },
+    { q: 'Do my couples get a discount?', a: 'No. They pay the normal price. The commission comes from Valere, not from the couple.' },
+    { q: 'How and when am I paid?', a: 'Monthly by EFT to your bank account, for events that have been paid for.' },
+  ],
+  relatedPosts: ['guest-photo-qr-code-client-guide-checklist', 'wedding-day-guest-photo-plan'],
+  relatedGuides: ['wedding-photo-sharing-options-compared'],
+};
+
+const POST_CLIENT_GUIDE = {
+  slug: 'guest-photo-qr-code-client-guide-checklist',
+  metaTitle: 'Add a Guest Photo QR Code to Your Client Guide | Valere',
+  metaDescription:
+    'A step-by-step way for wedding photographers and planners to add a guest photo QR code to a client guide or wedding-day checklist, with wording to copy.',
+  h1: 'How to add a guest photo QR code to your client guide or wedding-day checklist',
+  summary: 'Six practical steps, with wording and checklist lines, for photographers and planners who want couples to collect guest photos.',
+  datePublished: '2026-11-30',
+  dateModified: '2026-11-30',
+  readMinutes: 5,
+  intro:
+    'Add one page to your client guide that explains guest photo sharing, and a few lines to your wedding-day checklist. The first tells couples what to do and where to start. The second reminds them when to do it. It takes under an hour, and it complements your own work rather than competing with it.',
+  takeaways: [
+    'One page in the client guide is enough: what it is, why, and how to start.',
+    'Two different QR codes are involved. Yours leads couples to the sign-up. Theirs is the event code guests scan.',
+    'Put the checklist lines at fixed points: early, a week before, on the day and after.',
+    'Say plainly that guest photos complement the professional photographer.',
+  ],
+  sections: [
+    {
+      h2: 'Step 1: choose where it goes',
+      blocks: [
+        { type: 'p', text: 'Most client guides already have a section on the wedding-day timeline, family photos or “what to tell your guests”. Put the guest photo page next to it. Couples read that part with the day in mind, so the suggestion lands at the right moment.' },
+      ],
+    },
+    {
+      h2: 'Step 2: write one short page',
+      blocks: [
+        { type: 'p', text: 'Keep it to a short paragraph and three bullets. Something like:' },
+        { type: 'ul', items: [
+          '“Your guests will take lots of photos. Collect them in one gallery.”',
+          '“Guests scan a QR code, upload from their phone browser, and there is no app or sign-up.”',
+          '“We take the formal shots and portraits. Guest photos add the candid moments we cannot be everywhere for.”',
+        ] },
+        { type: 'p', text: 'Say it is a suggestion, and that it complements the professional work. If you are a partner, say you earn commission. The [partner program](/partners) explains how it works.' },
+      ],
+    },
+    {
+      h2: 'Step 3: add your link and QR code',
+      blocks: [
+        { type: 'p', text: 'Once you are an approved Valere partner you get a personal link and QR code. Put them on the page with a line such as “Scan to start your free event”. Print them clearly with a margin around the code, and test it on two phones. This code is for the couple, to set up an event. It is not the code guests scan on the day.' },
+        { type: 'p', text: 'The same link works in your welcome email, on a card you hand out at a meeting or wedding fair, and in a message to a couple who asks.' },
+      ],
+    },
+    {
+      h2: 'Step 4: tell couples about their own guest QR code',
+      blocks: [
+        { type: 'p', text: 'When a couple creates an event, they download its QR code as a PDF and print it on signs and table cards. Add a sentence to your guide: “Download your event’s QR code and print it for your tables, the bar and the welcome sign.” Send them to [what to write on the QR sign](/blog/wedding-qr-code-sign-wording) for wording and size.' },
+      ],
+    },
+    {
+      h2: 'Step 5: add lines to the wedding-day checklist',
+      blocks: [
+        { type: 'table',
+          caption: 'Checklist lines for the guest photo QR code',
+          head: ['When', 'Checklist line'],
+          rows: [
+            ['A month before', 'Create the event and upload a test photo from your own phone'],
+            ['A week before', 'Print the QR signs and scan a printed copy on two phones'],
+            ['Wedding morning', 'Hand the signs to the venue or planner, and brief the MC'],
+            ['During the day', 'Remind guests at set moments, such as the speeches and the last song'],
+            ['The day after', 'Send guests a thank-you with the link, then download the ZIP and keep two copies'],
+          ] },
+        { type: 'p', text: 'The [guest photo plan](/blog/wedding-day-guest-photo-plan) has the exact moments and lines for the MC. Planners can add the same rows to their own timeline.' },
+      ],
+    },
+    {
+      h2: 'Step 6: tell everyone who is involved',
+      blocks: [
+        { type: 'p', text: 'Give the venue, MC and any other photographer a one-line heads-up about the QR code so nothing surprises them. Planners and coordinators can carry the sign set-up in their run sheet, as one of the jobs in the [wedding party task guide](/guides/delegate-wedding-tasks-wedding-party).' },
+      ],
+    },
+    {
+      h2: 'Keep it honest',
+      blocks: [
+        { type: 'ul', items: [
+          'The first event is free for a small group, so couples can test it. Larger events are paid.',
+          'Guests have a photo limit per person, a bit like a disposable camera.',
+          'Guest photos complement a professional photographer. They are not a replacement.',
+          'Do not promise couples anything about the quality or number of guest photos.',
+        ] },
+      ],
+    },
+    {
+      h2: 'Where Valere fits (our product)',
+      blocks: [
+        { type: 'product', title: 'Valere is the tool described here', paragraphs: [
+          `Valere gives each event a QR code that opens an upload page with no app or account. ${valerePrice} Partners earn ${COMMISSION_PERCENT}% of paid events. See the [partner program](/partners).`,
+        ] },
+      ],
+    },
+  ],
+  faq: [
+    { q: 'Where should the QR code go in a client guide?', a: 'Next to the timeline or “what to tell your guests” section, so couples see it while thinking about the day. Print it with a clear margin and test it on two phones.' },
+    { q: 'Is the QR code in my guide the one guests scan?', a: 'No. Your partner QR code leads a couple to Valere to create their event. Each event then has its own QR code, which the couple prints for guests.' },
+    { q: 'Do I have to be a partner to suggest this to couples?', a: 'No. Anyone can recommend guest photo sharing. Partners get a personal link and QR code and earn commission on paid events booked through it.' },
+    { q: 'What should a planner add to the wedding-day checklist?', a: 'Test upload, print and scan the signs, brief the MC, reminders at set moments, and a thank-you with the link the day after. The table above has wording for each.' },
+    { q: 'Does this replace the professional photographer?', a: 'No. It complements the photographer by adding candid moments and different angles. The photographer still covers portraits and the formal shots.' },
+  ],
+  relatedPosts: ['wedding-photographer-extra-income-guest-photos', 'wedding-qr-code-sign-wording'],
+  relatedGuides: ['delegate-wedding-tasks-wedding-party'],
+};
+
+export const POSTS = [POST_QR_SIGN, POST_PHOTO_PLAN, POST_PHOTOGRAPHER_INCOME, POST_CLIENT_GUIDE].map((p) => ({
   ...p,
   path: `${BLOG_PATH}/${p.slug}`,
   url: `${SITE_URL}${BLOG_PATH}/${p.slug}`,

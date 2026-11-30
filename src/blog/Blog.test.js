@@ -37,8 +37,13 @@ const renderAt = (path) =>
   );
 
 describe('blog data', () => {
-  it('has the two launch posts with unique slugs and SEO fields within limits', () => {
-    expect(POSTS.map((p) => p.slug)).toEqual(['wedding-qr-code-sign-wording', 'wedding-day-guest-photo-plan']);
+  it('has the four posts with unique slugs and SEO fields within limits', () => {
+    expect(POSTS.map((p) => p.slug)).toEqual([
+      'wedding-qr-code-sign-wording',
+      'wedding-day-guest-photo-plan',
+      'wedding-photographer-extra-income-guest-photos',
+      'guest-photo-qr-code-client-guide-checklist',
+    ]);
     expect(new Set(POSTS.map((p) => p.slug)).size).toBe(POSTS.length);
     POSTS.forEach((p) => {
       expect(p.metaTitle.length).toBeLessThanOrEqual(60);
@@ -47,8 +52,8 @@ describe('blog data', () => {
       expect(p.faq.length).toBeGreaterThanOrEqual(5);
       expect(p.faq.length).toBeLessThanOrEqual(6);
       expect(p.takeaways.length).toBeGreaterThanOrEqual(4);
-      expect(p.datePublished).toBe('2026-10-20');
-      expect(p.dateModified).toBe('2026-10-20');
+      expect(p.datePublished).toMatch(/^2026-(10-20|11-30)$/);
+      expect(p.dateModified).toMatch(/^2026-(10-20|11-30)$/);
       expect(p.readMinutes).toBeGreaterThan(0);
       expect(p.url).toBe(`${SITE_URL}/blog/${p.slug}`);
       p.relatedPosts.forEach((r) => expect(POSTS.some((x) => x.slug === r)).toBe(true));
@@ -105,8 +110,8 @@ describe.each(POSTS.map((p) => [p.slug, p]))('post: %s', (_slug, post) => {
     expect(posting.description).toBe(post.metaDescription);
     expect(posting.author['@id']).toBe(ORG_ID);
     expect(posting.publisher['@id']).toBe(ORG_ID);
-    expect(posting.datePublished).toBe('2026-10-20');
-    expect(posting.dateModified).toBe('2026-10-20');
+    expect(posting.datePublished).toBe(post.datePublished);
+    expect(posting.dateModified).toBe(post.dateModified);
     expect(posting.mainEntityOfPage['@id']).toBe(post.url);
     expect(posting.image).toMatch(/^https:\/\/www\.valere\.co\.za\/.+\.png$/);
     const crumbs = blocks.find((b) => b['@type'] === 'BreadcrumbList');
@@ -214,12 +219,13 @@ describe('unknown post', () => {
 });
 
 describe('cross-links and navigation', () => {
-  it('the collect-photos guide links to both posts under "Related reading"', () => {
+  it('the collect-photos guide links to the posts that list it under "Related reading"', () => {
     const { container } = renderAt('/guides/collect-wedding-guest-photos-qr-code');
     const hrefs = Array.from(container.querySelectorAll('a')).map((a) => a.getAttribute('href'));
-    POSTS.forEach((p) => expect(hrefs).toContain(p.path));
+    const related = postsForGuide('collect-wedding-guest-photos-qr-code');
+    expect(related.map((p) => p.slug)).toEqual(expect.arrayContaining(['wedding-qr-code-sign-wording', 'wedding-day-guest-photo-plan']));
+    related.forEach((p) => expect(hrefs).toContain(p.path));
     expect(container.querySelector('main').textContent).toContain('Related reading:');
-    expect(postsForGuide('collect-wedding-guest-photos-qr-code')).toHaveLength(2);
   });
 
   it('every post links back to a guide that links back to the post', () => {

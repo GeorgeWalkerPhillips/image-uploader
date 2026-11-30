@@ -13,6 +13,7 @@ import { applyForPartnership, EMPTY_SUMMARY, getMyPartner, getMySummary } from '
 import {
   BREADCRUMB_JSON_LD,
   COMMISSION_PERCENT,
+  COUPLE_BENEFITS,
   FAQ_ITEMS,
   FAQ_JSON_LD,
   PARTNERS_DESCRIPTION,
@@ -26,9 +27,14 @@ import {
   PARTNER_AUDIENCE,
   PARTNER_POINTS,
   PARTNER_STEPS,
+  PAYOUT_TEXT,
 } from './partnersContent';
+import { postBySlug } from './blog/content';
+import { PLAN_SUMMARY } from './guides/content';
 import chrome from './components/ContentChrome.module.css';
 import styles from './Partners.module.css';
+
+const PARTNER_POSTS = ['wedding-photographer-extra-income-guest-photos', 'guest-photo-qr-code-client-guide-checklist'].map(postBySlug);
 
 const META = {
   title: PARTNERS_TITLE,
@@ -202,7 +208,7 @@ function Partners() {
         )}
 
         <section aria-labelledby="how-heading">
-          <h2 id="how-heading">How it works</h2>
+          <h2 id="how-heading">How the referral commission works</h2>
           <ol>
             {PARTNER_STEPS.map((s) => (
               <li key={s.title}>
@@ -218,7 +224,7 @@ function Partners() {
         </section>
 
         <section aria-labelledby="who-heading">
-          <h2 id="who-heading">Who it is for</h2>
+          <h2 id="who-heading">Who the partner program is for</h2>
           {PARTNER_AUDIENCE.map((a) => (
             <React.Fragment key={a.title}>
               <h3>{a.title}</h3>
@@ -227,12 +233,62 @@ function Partners() {
           ))}
         </section>
 
+        <section aria-labelledby="couples-heading">
+          <h2 id="couples-heading">What couples get with Valere</h2>
+          <img
+            className={styles.photo}
+            src="/qr-table-stand.jpg"
+            alt="A Valere table card on a wedding reception table with a QR code and the words Share your memories"
+            width="1080"
+            height="1350"
+            loading="lazy"
+          />
+          <ul>
+            {COUPLE_BENEFITS.map((b) => (
+              <li key={b}>{b}</li>
+            ))}
+          </ul>
+          <p>What couples pay, one time per event and with no subscription:</p>
+          <ul>
+            {PLAN_SUMMARY.map((p) => (
+              <li key={p}>{p}</li>
+            ))}
+          </ul>
+          <p>
+            Full details are in the <Link to="/#pricing">pricing section</Link>. Free events do not earn commission.
+          </p>
+        </section>
+
+        <section aria-labelledby="paid-heading">
+          <h2 id="paid-heading">How you get paid</h2>
+          {PAYOUT_TEXT.map((t) => (
+            <p key={t}>{t}</p>
+          ))}
+        </section>
+
         <FaqSection faq={FAQ_ITEMS} heading="Partner questions answered" />
 
-        <p>
-          Not a partner? See <Link to="/#pricing">event pricing</Link> or <Link to="/about">what Valere is</Link>. Partners earn{' '}
-          {COMMISSION_PERCENT}% of each paid event.
-        </p>
+        <section aria-labelledby="read-heading">
+          <h2 id="read-heading">Guides for photographers and planners</h2>
+          <ul>
+            {PARTNER_POSTS.map((post) => (
+              <li key={post.slug}>
+                <Link to={post.path}>{post.h1}</Link>
+              </li>
+            ))}
+            <li>
+              <Link to="/guides">Wedding guides</Link>, including{' '}
+              <Link to="/guides/collect-wedding-guest-photos-qr-code">how to collect guest photos with a QR code</Link>
+            </li>
+            <li>
+              <Link to="/blog">All blog posts</Link>
+            </li>
+          </ul>
+          <p>
+            Not a partner? See <Link to="/#pricing">event pricing</Link> or <Link to="/about">what Valere is</Link>. Partners earn{' '}
+            {COMMISSION_PERCENT}% of each paid event.
+          </p>
+        </section>
       </main>
       <ContentFooter />
     </div>
