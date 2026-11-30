@@ -35,6 +35,7 @@ export const FAQ_ITEMS = [
   { q: 'How much do partners earn?', a: `Partners earn ${COMMISSION_PERCENT}% of the price of each paid event booked by a couple they referred. Free events do not earn commission. Your dashboard shows the rate on your own account.` },
   { q: 'How and when am I paid?', a: 'Commission is paid monthly by EFT to your bank account, for the events that have been paid for.' },
   { q: 'How does attribution work?', a: 'Your link carries your personal code. When someone opens it, their browser remembers the code for 30 days. If they create an event in that time, the event is linked to you. Once an event is linked it stays linked. If someone clears their browser data or creates their event on a different device, the link may not be recorded.' },
+  { q: 'What if I am approved after a couple has already paid?', a: 'Commission is recorded when an event is paid, and only if you are already approved at that moment. Events paid before your approval do not earn commission afterwards.' },
   { q: 'Is there a limit on how much I can earn?', a: 'No. There is no cap on the number of referrals or on total commission.' },
   { q: 'Do my couples get a discount?', a: 'No. They pay the same price as everyone else, shown on the Valere pricing section.' },
   { q: 'Who can apply?', a: 'Wedding photographers, planners, coordinators and venues, or anyone else who works with couples and events. Each application is approved by hand.' },

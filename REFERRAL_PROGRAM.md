@@ -72,6 +72,21 @@ select e.id, e.name, e.paid_at, p.display_name, p.status
    and not exists (select 1 from public.referral_commissions c where c.event_id = e.id);
 ```
 
+## Fraud and refund checks (do these before every payout)
+
+The database cannot stop a partner booking through a second account of their own (only
+the same account is blocked), and it does not reverse commission on refunds. Handle both
+at payout time, because payouts are manual:
+
+- **Hold period:** only pay commissions older than 30 days (`c.created_at < now() - interval '30 days'`),
+  so refunds and chargebacks have cleared first.
+- **Self-dealing:** before paying, look for referred events whose organizer email or domain
+  matches the partner's `contact_email`, or a partner with many one-event organizers.
+- **Refunded sale:** check the sale in Paystack; if it was refunded, do not pay that commission
+  (delete or leave it `owed` and note it). A `void` status is a possible follow-up.
+- **Names:** partners see the event names of their referred events. Keep the privacy policy and
+  partner terms consistent with that.
+
 ## Known limits / follow-ups
 
 - Refunds and chargebacks are not handled. To void a commission, delete or adjust its row by
