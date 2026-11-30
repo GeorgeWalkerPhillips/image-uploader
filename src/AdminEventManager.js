@@ -20,6 +20,7 @@ import { TIERS, formatGuestCap, formatPhotoCap } from './services/pricingTiers';
 import { initializePaystackTransaction, verifyPaystackPayment } from './services/paystackService';
 import { sendEventCreatedEmail } from './services/emailService';
 import { logError } from './services/errorLogger';
+import { attributeNewEvent } from './services/referralService';
 import { QRCodeCanvas } from 'qrcode.react';
 import jsPDF from 'jspdf';
 import { PageSpinner } from './components/Spinner';
@@ -190,6 +191,10 @@ function AdminEventManager() {
         .single();
 
       if (error) throw error;
+
+      // Partner referral: best-effort and silent. Must run before a paid
+      // event redirects to Paystack. The server validates the code.
+      await attributeNewEvent(data.id);
 
       setEventName('');
       setDescription('');

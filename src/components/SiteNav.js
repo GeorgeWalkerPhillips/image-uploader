@@ -17,6 +17,7 @@ import styles from './SiteNav.module.css';
 
 export const SITE_LINKS = [
   { to: '/wedding-planner', label: 'Wedding Planner' },
+  { to: '/partners', label: 'Partners' },
   { to: '/guides', label: 'Guides' },
   { to: '/blog', label: 'Blog' },
   { to: '/about', label: 'About' },

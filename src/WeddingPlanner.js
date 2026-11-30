@@ -576,6 +576,7 @@ function WeddingPlanner() {
           <a href="/#how-it-works">Wedding photo gallery</a>
           <Link to="/guides">Guides</Link>
           <Link to="/about">About Valere</Link>
+          <Link to="/partners">Partners</Link>
           <Link to="/privacy">Privacy Policy</Link>
           <Link to="/terms">Terms and Conditions</Link>
           <Link to="/refund-policy">Refund Policy</Link>

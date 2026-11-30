@@ -493,6 +493,7 @@ function LandingPage() {
           <Link to="/terms">Terms and Conditions</Link>
           <Link to="/refund-policy">Refund Policy</Link>
           <Link to="/wedding-planner">Wedding Planner</Link>
+          <Link to="/partners">Partners</Link>
         </nav>
       </footer>
     </div>

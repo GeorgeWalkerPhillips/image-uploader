@@ -20,6 +20,12 @@ The Wedding Planner is a separate add-on for couples planning their own wedding.
 
 - [Wedding Planner](https://www.valere.co.za/wedding-planner): features, screenshots, pricing and FAQ
 
+## Partners
+
+The Valere partner program is for wedding photographers, planners and venues. Partners are approved by hand, share a personal link or QR code with their couples and earn 15% of the price of each paid event those couples book (free events do not earn). Commission is paid monthly by EFT, with no cap and no discount for the couple.
+
+- [Partners](https://www.valere.co.za/partners): how the program works, who it is for and FAQ
+
 ## About
 
 - [About Valere](https://www.valere.co.za/about): what Valere is, how it works, who it is for, where it operates, privacy and how to contact us

@@ -19,6 +19,7 @@ export function ContentFooter() {
         <Link to="/blog">Blog</Link>
         <Link to="/about">About Valere</Link>
         <Link to="/wedding-planner">Wedding Planner</Link>
+        <Link to="/partners">Partners</Link>
         <Link to="/privacy">Privacy Policy</Link>
         <Link to="/terms">Terms and Conditions</Link>
         <Link to="/refund-policy">Refund Policy</Link>

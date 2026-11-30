@@ -1,0 +1,80 @@
+/* Extras for /partners on top of ContentChrome.module.css. Mobile first. */
+.cta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 48px;
+  padding: 12px 28px;
+  border: none;
+  border-radius: 30px;
+  background: #111;
+  color: #fff;
+  font-weight: 700;
+  font-size: 16px;
+  font-family: inherit;
+  text-decoration: none;
+  cursor: pointer;
+  box-sizing: border-box;
+}
+
+.cta:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.flush {
+  margin: 0 0 24px;
+}
+
+.loading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #555;
+}
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  background: rgba(255, 255, 255, 0.7);
+  border: 1px solid rgba(0, 0, 0, 0.08);
+  border-radius: 20px;
+  padding: 20px;
+}
+
+.form h2 {
+  margin: 0 0 8px;
+}
+
+.form label {
+  font-size: 14px;
+  font-weight: 600;
+  margin-top: 6px;
+}
+
+.form input {
+  min-height: 44px;
+  padding: 10px 12px;
+  border: 1px solid rgba(0, 0, 0, 0.2);
+  border-radius: 10px;
+  font-size: 16px; /* stops iOS zoom on focus */
+  font-family: inherit;
+  box-sizing: border-box;
+  width: 100%;
+}
+
+.form .cta {
+  margin-top: 12px;
+}
+
+.error {
+  color: #b00020;
+  margin: 4px 0 0;
+}
+
+.fine {
+  font-size: 13px;
+  color: #666;
+  margin: 8px 0 0;
+}

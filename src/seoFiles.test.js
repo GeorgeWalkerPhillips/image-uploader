@@ -21,6 +21,10 @@ describe('sitemap.xml', () => {
     expect(block.slice(0, block.indexOf('</url>'))).toContain('<lastmod>2026-10-20</lastmod>');
   });
 
+  it('contains /partners', () => {
+    expect(locs).toContain(`${SITE_URL}/partners`);
+  });
+
   it('keeps the existing pages and never lists /hq, /admin or other private routes', () => {
     ['/', '/wedding-planner', '/privacy', '/terms', '/refund-policy'].forEach((r) =>
       expect(locs).toContain(`${SITE_URL}${r === '/' ? '/' : r}`)
@@ -77,6 +81,7 @@ describe('prerender routes', () => {
     const js = read('scripts', 'prerender.js');
     expect(js).toContain("path: '/about'");
     expect(js).toContain("path: '/guides'");
+    expect(js).toContain("path: '/partners'");
     GUIDES.forEach((g) => expect(js).toContain(`'${g.slug}'`));
     expect(js).toContain("path: '/blog'");
     POSTS.forEach((p) => expect(js).toContain(`'${p.slug}'`));
@@ -88,7 +93,7 @@ describe('llms.txt and llms-full.txt', () => {
   const llms = read('public', 'llms.txt');
 
   it('links to about, planner, guides index, every guide, the blog index and every post', () => {
-    ['/about', '/wedding-planner', '/guides', ...GUIDES.map((g) => g.path), BLOG_PATH, ...POSTS.map((p) => p.path)].forEach((r) =>
+    ['/about', '/wedding-planner', '/partners', '/guides', ...GUIDES.map((g) => g.path), BLOG_PATH, ...POSTS.map((p) => p.path)].forEach((r) =>
       expect(llms).toContain(`(${SITE_URL}${r})`)
     );
     expect(llms).toContain(`${SITE_URL}/llms-full.txt`);
