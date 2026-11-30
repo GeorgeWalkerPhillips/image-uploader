@@ -66,7 +66,7 @@ export function buildNudgeEmail(c: NudgeCandidate, siteOrigin: string): { subjec
     ${bundleLine}
     ${emailButton(`${siteOrigin}/admin`, "Finish setting up")}
     <p style="margin:0;">If something stopped you at checkout, or you'd like a different plan, just reply to this email and we'll sort it out.</p>
-    ${emailFootnote("You're getting this because you created this event on Valere. Reply &ldquo;stop&rdquo; and we won't email you about it again.")}
+    ${emailFootnote("Valere is sending you this because you created this event on Valere and it hasn't been paid for yet. Reply &ldquo;stop&rdquo; and we won't email you about it again.")}
   `);
 
   return { subject: nudgeSubject(c), html };

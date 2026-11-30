@@ -191,7 +191,9 @@ file):
     per event: ~24h after creation, and within 7 days of the event). Deploy the function
     first, set the `NUDGE_REPLY_TO` secret (the function sends nothing without it) and the
     `nudge_unpaid_events_function_url` Vault secret. Before applying, record any organizer
-    you have already contacted by hand (see the comment at the top of the file). Needs
+    you have already contacted by hand and read the "stop" runbook (both at the top of
+    the file). Only events created in the last 14 days with a confirmed owner email are
+    nudged; run the function once by hand and review before enabling the cron job. Needs
     `reviewer-security` before it is applied.
 
 Files 1-9 must be applied for the app to work — signup, event creation,

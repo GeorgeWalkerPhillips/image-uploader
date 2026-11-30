@@ -20,13 +20,26 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { sendEmail } from "../_shared/resend.ts";
 import { siteOriginFrom } from "../_shared/siteOrigin.ts";
-import { isAuthorized } from "../_shared/reconcilePaidEvents.ts";
+import { isAuthorized, redactEmails } from "../_shared/reconcilePaidEvents.ts";
 import { buildNudgeEmail, type NudgeCandidate } from "../_shared/unpaidEventNudge.ts";
 
 const supabaseAdmin = createClient(
   Deno.env.get("SUPABASE_URL")!,
   Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!
 );
+
+const SEND_SPACING_MS = 600; // stay under Resend's ~2 requests/second default
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+// A 4xx (bad address, rejected content) can never succeed on retry, so its
+// marker is kept: otherwise the same bad row is retried daily and, sorted
+// first, starves everyone behind it. 429, 5xx and network errors are retried.
+function isRetryable(message: string): boolean {
+  const m = message.match(/\((\d{3})\)/);
+  if (!m) return true;
+  const status = Number(m[1]);
+  return status === 429 || status >= 500;
+}
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
@@ -57,14 +70,18 @@ Deno.serve(async (req) => {
       .insert({ event_id: candidate.event_id, kind: candidate.kind });
     if (markError) continue;
 
+    if (sent + failed > 0) await sleep(SEND_SPACING_MS);
     try {
       const { subject, html } = buildNudgeEmail(candidate, origin);
       await sendEmail({ to: candidate.owner_email, subject, html, replyTo });
       sent++;
     } catch (err) {
       failed++;
-      console.error(`nudge-unpaid-events: send failed for event ${candidate.event_id}:`, (err as Error).message.slice(0, 200));
-      await supabaseAdmin.from("event_nudges").delete().eq("event_id", candidate.event_id).eq("kind", candidate.kind);
+      const message = (err as Error).message;
+      console.error(`nudge-unpaid-events: send failed for event ${candidate.event_id}:`, redactEmails(message).slice(0, 200));
+      if (isRetryable(message)) {
+        await supabaseAdmin.from("event_nudges").delete().eq("event_id", candidate.event_id).eq("kind", candidate.kind);
+      }
     }
   }
 
