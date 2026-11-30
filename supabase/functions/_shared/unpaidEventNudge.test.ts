@@ -54,3 +54,9 @@ test("formatters", () => {
   assert.equal(formatEventDate("not a date"), "your event");
   assert.match(formatEventDate("2026-12-29T00:00:00Z"), /2026/);
 });
+
+test("the footer names the sender and how to stop", () => {
+  const { html } = buildNudgeEmail(base, "https://x.test");
+  assert.match(html, /Valere is sending you this/);
+  assert.match(html, /stop/i);
+});

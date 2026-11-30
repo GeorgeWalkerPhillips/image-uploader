@@ -19,6 +19,13 @@
 --     'nudge_unpaid_events_function_url');
 --   supabase secrets set NUDGE_REPLY_TO=<inbox you read> --project-ref <ref>
 --
+-- WHEN SOMEONE REPLIES "STOP" (the emails promise this), suppress them for good:
+--   insert into public.event_nudges (event_id, kind)
+--   values ('<event-id>', 'day1'), ('<event-id>', 'pre_event') on conflict do nothing;
+-- Read the NUDGE_REPLY_TO inbox daily. Before enabling the cron job, run the
+-- function once by hand and review who it emailed (or inspect the candidates:
+-- select event_id, kind from public.unpaid_event_nudge_candidates();).
+--
 -- IF YOU HAVE ALREADY CONTACTED SOMEONE BY HAND, record it so they are not
 -- also emailed automatically (example; use the real event id):
 --   insert into public.event_nudges (event_id, kind) values ('<event-id>', 'day1')
@@ -65,13 +72,15 @@ as $$
       else 'day1'
     end as kind
   ) k
-  where e.is_paid = false
+  where e.is_paid is not true
     and e.payment_status is distinct from 'completed'
     and e.tier in ('starter', 'growth', 'unlimited')
     and e.created_at <= now() - interval '24 hours'
+    and e.created_at >= now() - interval '14 days'    -- never blast months-old signups on first run
     and e.start_date >= now() + interval '1 day'      -- still ahead, not in the final day
     and coalesce(u.is_anonymous, false) = false
     and u.email is not null
+    and u.email_confirmed_at is not null              -- only addresses the owner has confirmed
     and not exists (                                  -- a payment is on record: reconcile handles it
       select 1 from public.payments p
       where p.event_id = e.id and p.status = 'succeeded'
