@@ -75,7 +75,7 @@ describe('getMySummary', () => {
         paid_events: '2',
         commission_owed_cents: 5985,
         commission_paid_cents: null,
-        recent: [{ event_name: 'Wed', sale_cents: 39900, commission_cents: 5985, status: 'owed', created_at: '2026-11-01' }],
+        recent_commissions: [{ event_name: 'Wed', sale_cents: 39900, commission_cents: 5985, status: 'owed', created_at: '2026-11-01' }],
       },
       error: null,
     });

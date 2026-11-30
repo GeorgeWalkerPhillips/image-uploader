@@ -26,8 +26,8 @@ const dateText = (iso) => {
 export const commissionStatusLabel = (status) => {
   const s = String(status || '').toLowerCase();
   if (s === 'paid') return 'Paid';
-  if (s === 'owed' || s === 'pending' || s === 'approved' || s === 'accrued') return 'Owed';
-  if (s === 'void' || s === 'voided' || s === 'cancelled' || s === 'reversed') return 'Cancelled';
+  if (s === 'owed') return 'Owed';
+  if (s === 'void') return 'Cancelled';
   return s ? s.charAt(0).toUpperCase() + s.slice(1) : 'Owed';
 };
 
@@ -63,8 +63,8 @@ export function PartnerPanel({ partner, summary, summaryLoading }) {
       <div className={styles.card} role="status" data-testid="partner-pending">
         <h2 id="dashboard-heading">Application received</h2>
         <p>
-          Thanks, {partner.display_name}. We will review your application and email you once it is approved. Your
-          link and QR code appear here after that.
+          Thanks, {partner.display_name}. We will review your application. Check back here: your link and QR code
+          appear once you are approved.
         </p>
       </div>
     );

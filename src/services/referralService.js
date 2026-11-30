@@ -33,7 +33,7 @@ const normalizePartner = (row) => {
 const friendlyApplyError = (error) => {
   const msg = String(error?.message || '');
   if (/already|duplicate|unique/i.test(msg)) return 'You have already applied. We will be in touch.';
-  if (/not authenticated|jwt|permission|anonymous/i.test(msg)) return 'Please sign in with your account to apply.';
+  if (/not authenticated|not_allowed|jwt|permission|anonymous/i.test(msg)) return 'Please sign in with your account to apply.';
   if (/email/i.test(msg)) return 'Please enter a valid contact email.';
   if (/name/i.test(msg)) return 'Please enter your name or business name.';
   return 'We could not submit your application. Please try again.';
@@ -83,8 +83,8 @@ export const getMySummary = async () => {
       paid_events: int(row.paid_events),
       commission_owed_cents: int(row.commission_owed_cents),
       commission_paid_cents: int(row.commission_paid_cents),
-      recent: Array.isArray(row.recent)
-        ? row.recent.map((r) => ({
+      recent: Array.isArray(row.recent_commissions)
+        ? row.recent_commissions.map((r) => ({
             event_name: String(r?.event_name ?? ''),
             sale_cents: int(r?.sale_cents),
             commission_cents: int(r?.commission_cents),

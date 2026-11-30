@@ -194,7 +194,7 @@ function AdminEventManager() {
 
       // Partner referral: best-effort and silent. Must run before a paid
       // event redirects to Paystack. The server validates the code.
-      await attributeNewEvent(data.id);
+      if (tier.key !== 'free') await attributeNewEvent(data.id);
 
       setEventName('');
       setDescription('');
