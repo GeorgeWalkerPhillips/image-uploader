@@ -59,7 +59,7 @@ describe('categorySummaries', () => {
 describe('budgetTotals', () => {
   it('computes per-scope totals, with unlinked payments counted toward the wedding', () => {
     const w = budgetTotals('wedding', 4350000, categories, lines, invoices, payments);
-    expect(w).toMatchObject({ estimatedCents: 2250000, committedCents: 2150000, paidCents: 550000, remainingToPayCents: 1600000, budgetLeftCents: 2200000, overBudget: false });
+    expect(w).toMatchObject({ estimatedCents: 2250000, committedCents: 2150000, paidCents: 550000, remainingToPayCents: 1650000, budgetLeftCents: 2200000, overBudget: false });
     const h = budgetTotals('honeymoon', 6000000, categories, lines, invoices, payments);
     expect(h).toMatchObject({ committedCents: 2200000, paidCents: 500000, budgetLeftCents: 3800000, overBudget: false });
   });

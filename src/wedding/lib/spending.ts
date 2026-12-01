@@ -178,12 +178,30 @@ export function budgetTotals(
     committed += lineCommittedCents(line);
   }
 
+  const scopeOf = (invoice: Invoice | undefined): Scope => {
+    const line = invoice?.budget_line_id ? lineById.get(invoice.budget_line_id) : undefined;
+    return line ? categoryById.get(line.category_id)?.scope ?? 'wedding' : 'wedding';
+  };
+
   let paid = 0;
   for (const payment of payments) {
-    const invoice = invoiceById.get(payment.invoice_id);
-    const line = invoice?.budget_line_id ? lineById.get(invoice.budget_line_id) : undefined;
-    const paymentScope: Scope = line ? categoryById.get(line.category_id)?.scope ?? 'wedding' : 'wedding';
-    if (paymentScope === scope) paid += payment.amount_cents;
+    if (scopeOf(invoiceById.get(payment.invoice_id)) === scope) paid += payment.amount_cents;
+  }
+
+  // Still to pay = open invoice balances, plus any committed price on a line
+  // that is not invoiced yet. Where invoices cover (or exceed) the committed
+  // price, only the invoices count, so this always matches the invoice list.
+  let remaining = 0;
+  for (const invoice of invoices) {
+    if (scopeOf(invoice) !== scope) continue;
+    remaining += Math.max(0, invoiceBalanceCents(invoice, payments));
+  }
+  for (const line of lines) {
+    if (categoryById.get(line.category_id)?.scope !== scope) continue;
+    const invoiced = invoices
+      .filter((i) => i.budget_line_id === line.id)
+      .reduce((t, i) => t + i.total_cents, 0);
+    remaining += Math.max(0, lineCommittedCents(line) - invoiced);
   }
 
   return {
@@ -191,7 +209,7 @@ export function budgetTotals(
     estimatedCents: estimated,
     committedCents: committed,
     paidCents: paid,
-    remainingToPayCents: Math.max(0, committed - paid),
+    remainingToPayCents: remaining,
     budgetLeftCents: budgetCents - committed,
     overBudget: committed > budgetCents,
   };
