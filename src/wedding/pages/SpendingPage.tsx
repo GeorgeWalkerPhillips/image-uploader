@@ -62,13 +62,11 @@ export function SpendingPage() {
   const paid = useMemo(() => payments.reduce((t, p) => t + p.amount_cents, 0), [payments]);
   const spent = useMemo(() => paidToDate(payments, purchases), [payments, purchases]);
   const totalBudget = wedding.budget_cents + wedding.honeymoon_budget_cents;
-  const committed = budget.metrics.committed + budget.metrics.honeymoonCommitted;
-  const stillToPay = useMemo(
-    () =>
-      budgetTotals('wedding', 0, categories, lines, invoices, payments).remainingToPayCents +
-      budgetTotals('honeymoon', 0, categories, lines, invoices, payments).remainingToPayCents,
-    [categories, lines, invoices, payments]
-  );
+  const { committed, stillToPay } = useMemo(() => {
+    const w = budgetTotals('wedding', 0, categories, lines, invoices, payments);
+    const h = budgetTotals('honeymoon', 0, categories, lines, invoices, payments);
+    return { committed: w.committedCents + h.committedCents, stillToPay: w.remainingToPayCents + h.remainingToPayCents };
+  }, [categories, lines, invoices, payments]);
   const budgetLeft = totalBudget - committed;
 
   const byPayer = spent.byPayer;

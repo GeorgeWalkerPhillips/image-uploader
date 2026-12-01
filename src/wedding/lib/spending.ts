@@ -170,14 +170,6 @@ export function budgetTotals(
   const lineById = new Map(lines.map((l) => [l.id, l]));
   const invoiceById = new Map(invoices.map((i) => [i.id, i]));
 
-  let estimated = 0;
-  let committed = 0;
-  for (const line of lines) {
-    if (categoryById.get(line.category_id)?.scope !== scope) continue;
-    estimated += line.estimated_cents;
-    committed += lineCommittedCents(line);
-  }
-
   const scopeOf = (invoice: Invoice | undefined): Scope => {
     const line = invoice?.budget_line_id ? lineById.get(invoice.budget_line_id) : undefined;
     return line ? categoryById.get(line.category_id)?.scope ?? 'wedding' : 'wedding';
@@ -186,6 +178,24 @@ export function budgetTotals(
   let paid = 0;
   for (const payment of payments) {
     if (scopeOf(invoiceById.get(payment.invoice_id)) === scope) paid += payment.amount_cents;
+  }
+
+  // Committed = the larger of a line's price and what it has been invoiced, so
+  // invoices above the quoted price count against the budget. Invoices not
+  // linked to any line are committed money too (they count toward the wedding).
+  let estimated = 0;
+  let committed = 0;
+  for (const line of lines) {
+    if (categoryById.get(line.category_id)?.scope !== scope) continue;
+    estimated += line.estimated_cents;
+    const invoiced = invoices
+      .filter((i) => i.budget_line_id === line.id)
+      .reduce((t, i) => t + i.total_cents, 0);
+    committed += Math.max(lineCommittedCents(line), invoiced);
+  }
+  for (const invoice of invoices) {
+    if (invoice.budget_line_id && lineById.has(invoice.budget_line_id)) continue;
+    if (scope === 'wedding') committed += invoice.total_cents;
   }
 
   // Still to pay = open invoice balances, plus any committed price on a line

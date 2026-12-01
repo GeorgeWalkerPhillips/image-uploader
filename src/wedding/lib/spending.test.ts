@@ -59,14 +59,21 @@ describe('categorySummaries', () => {
 describe('budgetTotals', () => {
   it('computes per-scope totals, with unlinked payments counted toward the wedding', () => {
     const w = budgetTotals('wedding', 4350000, categories, lines, invoices, payments);
-    expect(w).toMatchObject({ estimatedCents: 2250000, committedCents: 2150000, paidCents: 550000, remainingToPayCents: 1650000, budgetLeftCents: 2200000, overBudget: false });
+    expect(w).toMatchObject({ estimatedCents: 2250000, committedCents: 2200000, paidCents: 550000, remainingToPayCents: 1650000, budgetLeftCents: 2150000, overBudget: false });
     const h = budgetTotals('honeymoon', 6000000, categories, lines, invoices, payments);
     expect(h).toMatchObject({ committedCents: 2200000, paidCents: 500000, budgetLeftCents: 3800000, overBudget: false });
   });
   it('reports over budget with a negative amount left', () => {
     const t = budgetTotals('wedding', 2000000, categories, lines, invoices, payments);
     expect(t.overBudget).toBe(true);
-    expect(t.budgetLeftCents).toBe(-150000);
+    expect(t.budgetLeftCents).toBe(-200000);
+  });
+  it('counts invoices above the line price, so committed - paid equals still to pay', () => {
+    const l = [line('l1', 'venue', 1000000)];
+    const i = [inv('a', 800000, null, 'l1'), inv('b', 700000, null, 'l1')];
+    const p = [pay('p', 'a', 300000)];
+    const t = budgetTotals('wedding', 1200000, categories, l, i, p);
+    expect(t).toMatchObject({ committedCents: 1500000, paidCents: 300000, remainingToPayCents: 1200000, budgetLeftCents: -300000, overBudget: true });
   });
 });
 
