@@ -96,3 +96,16 @@
 .guest-name-skip:hover {
   color: white;
 }
+
+.guest-name-notice {
+  margin: 14px 0 0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: #888888;
+  text-align: center;
+}
+
+.guest-name-notice a {
+  color: inherit;
+  text-decoration: underline;
+}

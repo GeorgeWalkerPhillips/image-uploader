@@ -33,6 +33,13 @@ export function GuestNamePrompt({ open, defaultValue, onSubmit, onSkip }) {
         <button type="button" className="guest-name-skip" onClick={onSkip}>
           Skip for now
         </button>
+        <p className="guest-name-notice">
+          Photos you add are shared with the host of this event and the other
+          guests. Please only photograph people who are happy to be in them.{' '}
+          <a href="/privacy" target="_blank" rel="noopener noreferrer">
+            Privacy policy
+          </a>
+        </p>
       </form>
     </div>
   );
