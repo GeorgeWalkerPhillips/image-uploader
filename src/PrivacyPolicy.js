@@ -53,22 +53,46 @@ function PrivacyPolicy() {
           </li>
         </ul>
 
+        <h2>The Wedding Planner</h2>
+        <p>
+          If you use the Wedding Planner, we also store what you and your
+          partner or helpers enter: for example guest lists, tasks, budgets,
+          quotes and supplier details, schedules, and files you upload. Only
+          the couple (and helpers for tasks assigned to them) can see it. If
+          you enter other people's details, such as guests or suppliers, you
+          are responsible for having the right to do so. We keep Wedding
+          Planner information until you ask us to delete it.
+        </p>
+
         <h2>How we use it</h2>
         <p>
           To operate the service itself (creating events, uploading and
           displaying photos, processing payments), to keep the app secure
           (rate-limiting, fraud prevention, diagnosing bugs), and to
-          communicate with you about your account (email confirmation,
-          password resets, payment confirmations).
+          communicate with you about your account and events (email
+          confirmation, password resets, payment confirmations, photo download
+          links, and, if you created an event but haven't paid for it yet, up
+          to two reminders about that event). Reply &ldquo;stop&rdquo; to any
+          reminder and we won't send another about that event.
         </p>
 
         <h2>Who we share it with</h2>
         <p>
-          We use third-party infrastructure providers to run the service:
-          Supabase (database, authentication, and file storage) and Paystack
-          (payment processing). We don't sell personal information to anyone,
-          and we don't share guest photos outside of the event they were
-          uploaded to.
+          We use these service providers to run Valere. They process personal
+          information on our behalf and only for that purpose:
+        </p>
+        <ul>
+          <li>Supabase: database, sign-in and photo storage (servers in Frankfurt, Germany).</li>
+          <li>Vercel: hosting of the website and app.</li>
+          <li>Paystack: payment processing.</li>
+          <li>Resend: sending our emails (confirmations, receipts, download links and reminders).</li>
+          <li>Google: only if you choose &ldquo;Sign in with Google&rdquo;.</li>
+        </ul>
+        <p>
+          Some of these providers handle information outside South Africa, for
+          example in Europe and the United States. We don't sell personal
+          information to anyone, and we don't share guest photos outside of
+          the event they were uploaded to.
         </p>
 
         <h2>How long we keep it</h2>
