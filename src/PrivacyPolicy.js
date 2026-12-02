@@ -1,7 +1,7 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import styles from './LegalPage.module.css';
-import { CONTACT_EMAIL, LEGAL_LAST_UPDATED } from './siteProfile';
+import { CONTACT_EMAIL, LEGAL_LAST_UPDATED, RESPONSIBLE_PARTY } from './siteProfile';
 
 // TODO before launch: confirm the contact email and legal/trading name
 // below are correct for your business.
@@ -24,6 +24,17 @@ function PrivacyPolicy() {
           over it. We're based in South Africa and handle personal information
           in line with the Protection of Personal Information Act (POPIA).
         </p>
+
+        {(RESPONSIBLE_PARTY.legalName || RESPONSIBLE_PARTY.physicalAddress || RESPONSIBLE_PARTY.informationOfficer) && (
+          <>
+            <h2>Who is responsible</h2>
+            <p>
+              {RESPONSIBLE_PARTY.legalName && <>Responsible party: {RESPONSIBLE_PARTY.legalName}. </>}
+              {RESPONSIBLE_PARTY.physicalAddress && <>Address: {RESPONSIBLE_PARTY.physicalAddress}. </>}
+              {RESPONSIBLE_PARTY.informationOfficer && <>Information Officer: {RESPONSIBLE_PARTY.informationOfficer} ({CONTACT_EMAIL}).</>}
+            </p>
+          </>
+        )}
 
         <h2>What we collect</h2>
         <ul>
@@ -137,7 +148,10 @@ function PrivacyPolicy() {
           contain images of people other than the uploader. Anyone uploading
           to an event is responsible for only sharing photos they have the
           right to share, and event organizers are responsible for the guest
-          list they invite to their event.
+          list they invite to their event. Please only upload photos of
+          children if a parent or guardian is happy for you to. If you appear
+          in a photo and want it removed, email {CONTACT_EMAIL} and we'll
+          remove it.
         </p>
 
         <h2>Cookies and local storage</h2>

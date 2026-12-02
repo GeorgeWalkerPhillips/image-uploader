@@ -28,6 +28,16 @@ export const DISAMBIGUATION =
 // Update it (and say what changed) whenever you edit any of the three pages.
 export const LEGAL_LAST_UPDATED = '2 December 2026';
 
+// Who is legally responsible for personal information (POPIA s18) and who the
+// Information Officer is. Fill in the real values (leave a field '' if it does not
+// apply); the Privacy Policy shows this section only for the fields that are set.
+// Register the Information Officer free at https://inforegulator.org.za.
+export const RESPONSIBLE_PARTY = {
+  legalName: '',
+  physicalAddress: '',
+  informationOfficer: '',
+};
+
 export const CONTACT_EMAIL = 'georgewalkerphillips5@gmail.com';
 
 // Real social profile URLs, e.g. 'https://www.instagram.com/<handle>/'.
