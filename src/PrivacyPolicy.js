@@ -73,11 +73,28 @@ function PrivacyPolicy() {
 
         <h2>How long we keep it</h2>
         <p>
-          Event data and photos are kept for as long as the event exists on
-          the platform. At present we don't automatically delete events or
-          photos after a fixed period. An event organizer can delete an event
-          (and its photos) at any time from their dashboard. If you'd like
-          something deleted sooner, contact us using the details below.
+          <strong>Photos.</strong> Each event has an expiry date, 30 days after
+          the event ends. About 30 days after that, we zip the event's photos,
+          email the organizer a download link that works for 7 days, and then
+          delete the photos from the live gallery. We delete the zip file 90
+          days after we create it. An organizer can also delete an event and
+          its photos at any time from their dashboard, or ask us to.
+        </p>
+        <p>
+          <strong>Event and payment records.</strong> We keep the event record
+          (name, dates, plan) and the payment reference, amount and status for
+          as long as we need them to support you and to meet our legal and
+          accounting obligations.
+        </p>
+        <p>
+          <strong>Your account.</strong> We keep your name, email address and
+          sign-in details while your account is active. Ask us to delete your
+          account and we will, except for records we must keep by law.
+        </p>
+        <p>
+          <strong>Technical logs.</strong> Error logs (which include your
+          account ID, browser and the page you were on) are deleted after 90
+          days. Sign-in and security audit records are deleted after 12 months.
         </p>
 
         <h2>Your rights</h2>
