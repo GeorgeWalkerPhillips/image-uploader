@@ -69,6 +69,12 @@
     </image:image>
   </url>
   <url>
+    <loc>https://www.valere.co.za/partners</loc>
+    <lastmod>2026-11-30</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.6</priority>
+  </url>
+  <url>
     <loc>https://www.valere.co.za/about</loc>
     <lastmod>2026-10-20</lastmod>
     <changefreq>monthly</changefreq>
@@ -127,7 +133,7 @@
   </url>
   <url>
     <loc>https://www.valere.co.za/blog</loc>
-    <lastmod>2026-10-20</lastmod>
+    <lastmod>2026-11-30</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.7</priority>
   </url>
@@ -140,6 +146,18 @@
   <url>
     <loc>https://www.valere.co.za/blog/wedding-day-guest-photo-plan</loc>
     <lastmod>2026-10-20</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://www.valere.co.za/blog/wedding-photographer-extra-income-guest-photos</loc>
+    <lastmod>2026-11-30</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://www.valere.co.za/blog/guest-photo-qr-code-client-guide-checklist</loc>
+    <lastmod>2026-11-30</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.7</priority>
   </url>

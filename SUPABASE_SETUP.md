@@ -179,7 +179,13 @@ file):
     Apply after item 26. Deploy the function, set the `OPS_ALERT_EMAIL` secret and the
     `reconcile_paid_events_function_url` Vault secret first (see `PAYMENT_SETUP.md`,
     "Self-healing reconciler"). `reconcile-paid-events.verify.sql` is the rolled-back check.
-28. `unpaid-event-nudges-2026-11.sql` — nudge emails for events created but never paid:
+28. `referral-partners-2026-11.sql` — photographer referral/commission program:
+    `referral_partners`, `referral_commissions`, `events.referral_partner_id` (write-once,
+    client-write-guarded by a separate trigger; `enforce_event_billing_integrity()` is NOT
+    changed), the commission trigger on the paid flip, and four RPCs for `authenticated`.
+    Create-only; apply after items 26 and 27. `referral-partners.verify.sql` is the
+    rolled-back check. Operations guide: `REFERRAL_PROGRAM.md`.
+29. `unpaid-event-nudges-2026-11.sql` — nudge emails for events created but never paid:
     `event_nudges` table, `unpaid_event_nudge_candidates()` (service_role only) and a
     daily pg_cron job calling the `nudge-unpaid-events` Edge Function (max two emails
     per event: ~24h after creation, and within 7 days of the event). Deploy the function

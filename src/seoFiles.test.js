@@ -15,10 +15,22 @@ describe('sitemap.xml', () => {
   const xml = read('public', 'sitemap.xml');
   const locs = [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]);
 
-  it.each(ROUTES)('contains %s with lastmod 2026-10-20', (route) => {
+  // Posts carry their own publish date; the other routes were last changed on 2026-10-20.
+  // The blog index changes whenever a post is added, so it takes the newest post's date.
+  const newestPost = POSTS.map((p) => p.dateModified).sort().pop();
+  const expectedLastmod = (route) => {
+    const post = POSTS.find((p) => p.path === route);
+    if (post) return post.dateModified;
+    return route === BLOG_PATH ? newestPost : '2026-10-20';
+  };
+  it.each(ROUTES)('contains %s with the expected lastmod', (route) => {
     expect(locs).toContain(`${SITE_URL}${route}`);
     const block = xml.slice(xml.indexOf(`<loc>${SITE_URL}${route}</loc>`));
-    expect(block.slice(0, block.indexOf('</url>'))).toContain('<lastmod>2026-10-20</lastmod>');
+    expect(block.slice(0, block.indexOf('</url>'))).toContain(`<lastmod>${expectedLastmod(route)}</lastmod>`);
+  });
+
+  it('contains /partners', () => {
+    expect(locs).toContain(`${SITE_URL}/partners`);
   });
 
   it('keeps the existing pages and never lists /hq, /admin or other private routes', () => {
@@ -77,6 +89,7 @@ describe('prerender routes', () => {
     const js = read('scripts', 'prerender.js');
     expect(js).toContain("path: '/about'");
     expect(js).toContain("path: '/guides'");
+    expect(js).toContain("path: '/partners'");
     GUIDES.forEach((g) => expect(js).toContain(`'${g.slug}'`));
     expect(js).toContain("path: '/blog'");
     POSTS.forEach((p) => expect(js).toContain(`'${p.slug}'`));
@@ -88,7 +101,7 @@ describe('llms.txt and llms-full.txt', () => {
   const llms = read('public', 'llms.txt');
 
   it('links to about, planner, guides index, every guide, the blog index and every post', () => {
-    ['/about', '/wedding-planner', '/guides', ...GUIDES.map((g) => g.path), BLOG_PATH, ...POSTS.map((p) => p.path)].forEach((r) =>
+    ['/about', '/wedding-planner', '/partners', '/guides', ...GUIDES.map((g) => g.path), BLOG_PATH, ...POSTS.map((p) => p.path)].forEach((r) =>
       expect(llms).toContain(`(${SITE_URL}${r})`)
     );
     expect(llms).toContain(`${SITE_URL}/llms-full.txt`);

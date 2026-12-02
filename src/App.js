@@ -17,6 +17,8 @@ import Terms from './Terms';
 import RefundPolicy from './RefundPolicy';
 import WeddingPlanner from './WeddingPlanner';
 import About from './About';
+import Partners from './Partners';
+import { ReferralCapture } from './components/ReferralCapture';
 import { GuidesIndex, GuidePage } from './guides/Guides';
 import { BlogIndex, BlogPostPage } from './blog/Blog';
 import './App.css';
@@ -27,6 +29,7 @@ function App() {
   return (
     <AuthProvider>
       <AuthCallbackRedirect />
+      <ReferralCapture />
       <Routes>
         <Route path="/" element={<Home />} />
         <Route path="/camera" element={<CameraCapture />} />
@@ -46,6 +49,7 @@ function App() {
         <Route path="/refund-policy" element={<RefundPolicy />} />
         <Route path="/wedding-planner" element={<WeddingPlanner />} />
         <Route path="/about" element={<About />} />
+        <Route path="/partners" element={<Partners />} />
         <Route path="/guides" element={<GuidesIndex />} />
         <Route path="/guides/:slug" element={<GuidePage />} />
         <Route path="/blog" element={<BlogIndex />} />

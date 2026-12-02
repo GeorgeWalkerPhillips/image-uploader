@@ -22,6 +22,7 @@ const ROUTES = [
   { path: '/terms', outFile: path.join('terms', 'index.html') },
   { path: '/refund-policy', outFile: path.join('refund-policy', 'index.html') },
   { path: '/wedding-planner', outFile: path.join('wedding-planner', 'index.html') },
+  { path: '/partners', outFile: path.join('partners', 'index.html') },
   { path: '/about', outFile: path.join('about', 'index.html') },
   { path: '/guides', outFile: path.join('guides', 'index.html') },
   // One per guide in src/guides/content.js (src/seoFiles.test.js checks the lists match).
@@ -37,6 +38,8 @@ const ROUTES = [
   ...[
     'wedding-qr-code-sign-wording',
     'wedding-day-guest-photo-plan',
+    'wedding-photographer-extra-income-guest-photos',
+    'guest-photo-qr-code-client-guide-checklist',
   ].map((slug) => ({ path: `/blog/${slug}`, outFile: path.join('blog', slug, 'index.html') })),
 ];
 

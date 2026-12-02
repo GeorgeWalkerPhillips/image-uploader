@@ -10,6 +10,7 @@ export const KNOWN_ROUTES = new Set([
   '/guides',
   '/blog',
   '/wedding-planner',
+  '/partners',
   '/privacy',
   '/terms',
   '/refund-policy',

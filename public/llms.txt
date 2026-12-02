@@ -20,6 +20,12 @@ The Wedding Planner is a separate add-on for couples planning their own wedding.
 
 - [Wedding Planner](https://www.valere.co.za/wedding-planner): features, screenshots, pricing and FAQ
 
+## Partners
+
+The Valere partner program is for wedding photographers, planners and venues. Partners are approved by hand, share a personal link or QR code with their couples and earn 15% of the price of each paid event those couples book (free events do not earn). Commission is paid monthly by EFT, with no cap and no discount for the couple.
+
+- [Partners](https://www.valere.co.za/partners): the wedding photographer referral program for South Africa: how the commission works, who it is for, what couples get, how partners are paid and FAQ
+
 ## About
 
 - [About Valere](https://www.valere.co.za/about): what Valere is, how it works, who it is for, where it operates, privacy and how to contact us
@@ -41,6 +47,8 @@ Short, practical posts on getting wedding guests to share their photos. Valere i
 
 - [What to write on your wedding QR code sign: 12 wording ideas and where to put them](https://www.valere.co.za/blog/wedding-qr-code-sign-wording)
 - [The wedding-day guest photo plan: when to remind guests to upload, from ceremony to last dance](https://www.valere.co.za/blog/wedding-day-guest-photo-plan)
+- [How wedding photographers can earn extra income by recommending guest photo sharing](https://www.valere.co.za/blog/wedding-photographer-extra-income-guest-photos)
+- [How to add a guest photo QR code to your client guide or wedding-day checklist](https://www.valere.co.za/blog/guest-photo-qr-code-client-guide-checklist)
 - [All posts](https://www.valere.co.za/blog)
 
 ## Policies
