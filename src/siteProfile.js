@@ -23,6 +23,11 @@ export const DISAMBIGUATION =
 // Privacy Policy, Terms and Refund Policy pages (they import it from here).
 // TODO(owner): replace with a mailbox on the valere.co.za domain once one
 // exists; changing this one constant updates every page.
+// Shown as "Last updated" on the Privacy Policy, Terms and Refund Policy. A fixed
+// date on purpose: it must change only when a policy's wording actually changes.
+// Update it (and say what changed) whenever you edit any of the three pages.
+export const LEGAL_LAST_UPDATED = '2 December 2026';
+
 export const CONTACT_EMAIL = 'georgewalkerphillips5@gmail.com';
 
 // Real social profile URLs, e.g. 'https://www.instagram.com/<handle>/'.

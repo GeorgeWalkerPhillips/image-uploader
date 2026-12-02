@@ -1,7 +1,7 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import styles from './LegalPage.module.css';
-import { CONTACT_EMAIL } from './siteProfile';
+import { CONTACT_EMAIL, LEGAL_LAST_UPDATED } from './siteProfile';
 
 // TODO before launch: confirm the contact email, trading name, and the
 // 7-day/24-hour refund windows below match what you actually want to honor.
@@ -15,7 +15,7 @@ function RefundPolicy() {
           <img src="/valere_logo.png" alt="valere" />
         </Link>
         <h1>Refund and Cancellation Policy</h1>
-        <p className={styles.updatedAt}>Last updated: {new Date().toLocaleDateString('en-ZA', { year: 'numeric', month: 'long', day: 'numeric' })}</p>
+        <p className={styles.updatedAt}>Last updated: {LEGAL_LAST_UPDATED}</p>
 
         <p>
           {TRADING_NAME} charges a single, one-time fee per event based on

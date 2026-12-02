@@ -1,7 +1,7 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import styles from './LegalPage.module.css';
-import { CONTACT_EMAIL } from './siteProfile';
+import { CONTACT_EMAIL, LEGAL_LAST_UPDATED } from './siteProfile';
 
 // TODO before launch: confirm the contact email and legal/trading name
 // below are correct for your business.
@@ -15,7 +15,7 @@ function PrivacyPolicy() {
           <img src="/valere_logo.png" alt="valere" />
         </Link>
         <h1>Privacy Policy</h1>
-        <p className={styles.updatedAt}>Last updated: {new Date().toLocaleDateString('en-ZA', { year: 'numeric', month: 'long', day: 'numeric' })}</p>
+        <p className={styles.updatedAt}>Last updated: {LEGAL_LAST_UPDATED}</p>
 
         <p>
           {TRADING_NAME} ("Valere," "we," "us") provides a shared photo gallery
