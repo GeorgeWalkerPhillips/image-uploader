@@ -23,8 +23,8 @@ export interface NudgeCandidate {
 }
 
 export const TIER_LABELS: Record<string, string> = {
-  starter: "The Snapshot",
-  growth: "The Roll",
+  starter: "Gathering",
+  growth: "Big Day",
   unlimited: "The Whole Reel",
 };
 
