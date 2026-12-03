@@ -119,14 +119,24 @@ function AdminEventManager() {
         }
       }
 
-      // Only report a purchase the server has confirmed (is_paid), never the
-      // return URL alone. The value comes from the tier price, display only.
-      const paidTierConfig = TIERS[paidTier];
-      if (paidTierConfig && reference) {
-        trackPurchaseOnce(reference, {
-          value: paidTierConfig.amountCents / 100,
-          tier: paidTierConfig.key,
-        });
+      // Only report a purchase the server has recorded: a succeeded payments
+      // row (owner-readable under RLS) for this exact reference and event.
+      // A forged return URL has no such row, so it reports nothing. The value
+      // is the amount actually charged.
+      if (reference) {
+        const { data: paymentRow } = await supabase
+          .from('payments')
+          .select('amount_cents')
+          .eq('payment_reference', reference)
+          .eq('event_id', eventId)
+          .eq('status', 'succeeded')
+          .maybeSingle();
+        if (paymentRow && TIERS[paidTier]) {
+          trackPurchaseOnce(reference, {
+            value: paymentRow.amount_cents / 100,
+            tier: TIERS[paidTier].key,
+          });
+        }
       }
 
       toast.success('Payment confirmed! Your event is live.');

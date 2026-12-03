@@ -1,5 +1,6 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
+import { CookiePreferences } from './analytics/AnalyticsConsent';
 import styles from './LegalPage.module.css';
 import { CONTACT_EMAIL } from './siteProfile';
 
@@ -110,12 +111,14 @@ function PrivacyPolicy() {
           the cookie banner, we load Google Analytics and the Meta (Facebook)
           Pixel. They tell us which pages and ads bring visitors, and when an
           event is created or paid for, so we can measure and improve our
-          advertising. If you click No thanks, neither is loaded. We don't
-          load them for guests on event pages (the camera and gallery), and
-          never inside the private Wedding Planner. We don't send your event
-          names, photos or guest details to them. You can change your mind by
-          clearing this site's data in your browser.
+          advertising. Google and Meta receive your IP address, browser
+          details and an advertising cookie identifier, and may process them
+          outside South Africa. If you click No thanks, neither is loaded.
+          They are not loaded for guests on event pages (the camera and
+          gallery) or inside the private Wedding Planner. We don't send your
+          event names, photos or guest details to them.
         </p>
+        <CookiePreferences />
 
         <h2>Changes to this policy</h2>
         <p>

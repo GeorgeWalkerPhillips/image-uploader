@@ -5,9 +5,11 @@ import {
   getConsent,
   grantConsent,
   isConfigured,
+  isLoaded,
   isTrackablePath,
   loadScripts,
   trackPageView,
+  withdrawConsent,
 } from './analytics';
 import styles from './AnalyticsConsent.module.css';
 
@@ -19,9 +21,15 @@ export function AnalyticsConsent() {
   const [choice, setChoice] = useState(() => getConsent());
 
   useEffect(() => {
-    if (!isConfigured()) return;
-    if (getConsent() === 'granted') loadScripts();
-  }, []);
+    if (!isConfigured() || getConsent() !== 'granted') return;
+    if (isTrackablePath(pathname, search)) {
+      loadScripts();
+    } else if (isLoaded()) {
+      // Vendor scripts can't be unloaded, so entering a guest or Wedding HQ
+      // page with them running forces a clean full page load instead.
+      window.location.reload();
+    }
+  }, [pathname, search]);
 
   useEffect(() => {
     if (isConfigured() && choice === 'granted') trackPageView(pathname, search);
@@ -54,5 +62,32 @@ export function AnalyticsConsent() {
         </button>
       </div>
     </div>
+  );
+}
+
+// Lets a visitor withdraw (or give) consent later; shown on the privacy page.
+export function CookiePreferences() {
+  const [choice, setChoice] = useState(() => getConsent());
+  if (!isConfigured()) return null;
+  return (
+    <p>
+      Analytics and advertising cookies are currently{' '}
+      <strong>{choice === 'granted' ? 'on' : 'off'}</strong>.{' '}
+      {choice === 'granted' ? (
+        <button type="button" onClick={withdrawConsent}>
+          Turn off and remove cookies
+        </button>
+      ) : (
+        <button
+          type="button"
+          onClick={() => {
+            grantConsent();
+            setChoice('granted');
+          }}
+        >
+          Turn on
+        </button>
+      )}
+    </p>
   );
 }
