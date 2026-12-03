@@ -13,6 +13,7 @@
 import { sendEmail } from "./resend.ts";
 import { siteOriginFrom } from "./siteOrigin.ts";
 import { wrapEmail, emailHeading, emailButton, emailFootnote, qrCodeImage } from "./emailTemplate.ts";
+import { isAcceptableChargeAmount, type DiscountRow } from "./recoveryDiscount.ts";
 
 export const TIER_CONFIG: Record<
   string,
@@ -119,15 +120,21 @@ export async function applyPaystackPayment(
     return { ok: false, status: 400, error: `Unexpected currency ${currency}` };
   }
 
-  // The charged amount must match this tier's price exactly. A mismatch
-  // means a stale checkout from before a price change, or a tampered
-  // transaction — don't unlock.
+  // The charged amount must be this tier's price, or exactly the one-time
+  // recovery discount reserved server-side for THIS reference (see
+  // recoveryDiscount.ts). A mismatch means a stale checkout from before a price
+  // change, or a tampered transaction — don't unlock. The full-price path never
+  // touches the discount table.
+  let usedDiscount = false;
   if (txn.amount !== tierConfig.amountCents) {
-    return {
-      ok: false,
-      status: 400,
-      error: `Amount mismatch for event ${eventId} (${event.tier}): charged ${txn.amount}, expected ${tierConfig.amountCents}`,
-    };
+    usedDiscount = await isReservedDiscountCharge(supabaseAdmin, eventId, txn, tierConfig.amountCents);
+    if (!usedDiscount) {
+      return {
+        ok: false,
+        status: 400,
+        error: `Amount mismatch for event ${eventId} (${event.tier}): charged ${txn.amount}, expected ${tierConfig.amountCents}`,
+      };
+    }
   }
 
   // Claim the payment reference for this event first. If it's already
@@ -177,6 +184,8 @@ export async function applyPaystackPayment(
   }
 
   const didFlip = Array.isArray(flipped) && flipped.length > 0;
+  // Idempotent (only matches the reserved reference); never affects the result.
+  if (usedDiscount) await redeemDiscount(supabaseAdmin, eventId, txn.reference);
   // Bundle: "The Whole Reel" includes the Wedding Planner. Granted whenever the
   // event is paid after this call (this call flipped it, or it was already paid
   // when loaded) so a transient failure on the first attempt is retried by a
@@ -189,6 +198,65 @@ export async function applyPaystackPayment(
   if (didFlip) await sendReceipt(supabaseAdmin, event, txn, currency);
 
   return { ok: true, alreadyPaid: !didFlip, tier: event.tier };
+}
+
+// True when a non-full-price charge is legitimate: either a payment with this
+// exact reference + amount is already recorded for this event (it passed this
+// check on an earlier attempt, so a webhook retry / verify replay after the
+// discount was redeemed stays idempotent), or a live reservation matches
+// (recoveryDiscount.ts). Any lookup failure means "not acceptable".
+async function isReservedDiscountCharge(
+  supabaseAdmin: AdminClient,
+  eventId: string,
+  txn: Txn,
+  priceCents: number
+): Promise<boolean> {
+  try {
+    const { data: prior } = await supabaseAdmin
+      .from("payments")
+      .select("event_id, amount_cents")
+      .eq("payment_reference", txn.reference)
+      .maybeSingle();
+    if (prior && prior.event_id === eventId && prior.amount_cents === txn.amount) return true;
+
+    const { data: row } = await supabaseAdmin
+      .from("event_discounts")
+      .select("percent, expires_at, reserved_reference, reserved_amount_cents, reserved_at, redeemed_at")
+      .eq("event_id", eventId)
+      .maybeSingle();
+    return isAcceptableChargeAmount({
+      chargedCents: txn.amount,
+      priceCents,
+      reference: txn.reference,
+      discount: (row ?? null) as DiscountRow | null,
+    });
+  } catch {
+    return false;
+  }
+}
+
+// Marks the recovery discount used. Failure is logged (ids only), never fatal:
+// the customer has paid and the event is unlocked.
+async function redeemDiscount(supabaseAdmin: AdminClient, eventId: string, reference: unknown) {
+  try {
+    const { error } = await supabaseAdmin.rpc("redeem_recovery_discount", {
+      p_event_id: eventId,
+      p_reference: reference,
+    });
+    if (error) throw error;
+  } catch (err) {
+    console.error("Recovery discount redeem failed", { eventId, code: (err as { code?: string })?.code ?? "unknown" });
+    try {
+      await supabaseAdmin.from("error_logs").insert({
+        event_id: eventId,
+        severity: "error",
+        source: "paystack:redeemDiscount",
+        message: "Recovery discount redeem failed after a successful payment",
+      });
+    } catch {
+      // nothing more we can do
+    }
+  }
 }
 
 // Grants the event owner a wedding_planner_entitlements row. Called for an

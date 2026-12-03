@@ -7,12 +7,17 @@
 // Deploy: supabase functions deploy paystack-initialize --project-ref <ref>
 // Secrets required (Supabase Dashboard -> Edge Functions -> Secrets, or
 // `supabase secrets set`): PAYSTACK_SECRET_KEY, ALLOWED_ORIGIN.
-// SUPABASE_URL and SUPABASE_ANON_KEY are auto-injected by Supabase for Edge
-// Functions — no need to set them yourself.
+// SUPABASE_URL, SUPABASE_ANON_KEY and SUPABASE_SERVICE_ROLE_KEY are
+// auto-injected by Supabase for Edge Functions — no need to set them yourself.
+// The service role is used ONLY to validate/reserve an optional one-time
+// recovery `discountCode` (recovery-discount-2026-12.sql), after the caller has
+// been authenticated and shown to own the event. The amount is always computed
+// here from the tier price and the row's percent, never taken from the client.
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { corsHeadersFor } from "../_shared/cors.ts";
 import { TIER_CONFIG, buildReference } from "../_shared/paystackPayment.ts";
+import { discountedAmountCents } from "../_shared/recoveryDiscount.ts";
 
 Deno.serve(async (req) => {
   const corsHeaders = corsHeadersFor(req);
@@ -49,15 +54,15 @@ Deno.serve(async (req) => {
       });
     }
 
-    const { eventId, eventName, tier } = await req.json();
+    const { eventId, eventName, tier, discountCode } = await req.json();
     // userId and email always come from the verified session now, never
     // from the client-supplied body.
     const userId = user.id;
     const email = user.email;
 
     // Paystack amounts are in the smallest currency unit (cents for ZAR).
-    const amount = TIER_CONFIG[tier]?.amountCents;
-    if (!amount) {
+    const fullAmount = TIER_CONFIG[tier]?.amountCents;
+    if (!fullAmount) {
       throw new Error(`Unknown or free tier: ${tier}`);
     }
     if (!email) {
@@ -92,6 +97,42 @@ Deno.serve(async (req) => {
       throw new Error("Tier does not match this event's tier");
     }
 
+    const reference = buildReference(eventId);
+    let amount: number = fullAmount;
+    let discountMeta: Record<string, unknown> = {};
+
+    if (discountCode !== undefined && discountCode !== null && discountCode !== "") {
+      const invalid = () =>
+        new Response(
+          JSON.stringify({ error: "This discount code is invalid, expired or already used", code: "invalid_discount" }),
+          { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      if (typeof discountCode !== "string" || !/^[0-9a-f]{32,128}$/i.test(discountCode)) return invalid();
+
+      // Service role: only for the two discount RPCs (service_role-only functions).
+      const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+      const { data: found, error: findError } = await admin.rpc("get_recovery_discount", {
+        p_event_id: eventId,
+        p_code: discountCode,
+      });
+      if (findError) throw new Error("Could not check the discount code");
+      const percent = Array.isArray(found) ? found[0]?.percent : undefined;
+      if (typeof percent !== "number") return invalid();
+
+      const discounted = discountedAmountCents(fullAmount, percent);
+      const { data: reserved, error: reserveError } = await admin.rpc("reserve_recovery_discount", {
+        p_event_id: eventId,
+        p_code: discountCode,
+        p_reference: reference,
+        p_amount_cents: discounted,
+      });
+      if (reserveError) throw new Error("Could not apply the discount code");
+      if (!Array.isArray(reserved) || reserved.length === 0) return invalid();
+
+      amount = discounted;
+      discountMeta = { discountCode, discountPercent: percent, expectedAmountCents: discounted };
+    }
+
     const response = await fetch("https://api.paystack.co/transaction/initialize", {
       method: "POST",
       headers: {
@@ -104,7 +145,7 @@ Deno.serve(async (req) => {
         currency: "ZAR",
         // Our own reference embeds the event id, so a transaction can still
         // be tied to its event if Paystack ever drops the metadata block.
-        reference: buildReference(eventId),
+        reference,
         // Paystack appends ?reference=...&trxref=... to this on return.
         callback_url: `${req.headers.get("origin")}/admin?payment=success&event=${eventId}`,
         metadata: {
@@ -112,6 +153,7 @@ Deno.serve(async (req) => {
           userId,
           tier,
           eventName,
+          ...discountMeta,
         },
       }),
     });

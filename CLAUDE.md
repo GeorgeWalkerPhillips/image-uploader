@@ -94,6 +94,8 @@ per the deploy comment at the top of each `index.ts`); `PAYMENT_SETUP.md`
 walks through the full flow and dashboard/secrets setup.
 A safety net, `reconcile-paid-events` (5-minute pg_cron job + `reconcile_paid_events()` SQL function, `reconcile-paid-events-2026-11.sql`), re-unlocks any event with a matching succeeded payment that is somehow still locked and emails `OPS_ALERT_EMAIL` about it or anything needing manual review; its tier prices are another copy to keep in sync.
 
+**Recovery discount**: the second nudge email (`pre_event`) carries a one-time 10% discount valid 7 days, one per event, paid tiers only, never stackable (`recovery-discount-2026-12.sql`, `event_discounts`, service_role only). `nudge-unpaid-events` creates it (`create_recovery_discount`) and links to `/admin?event=<id>&code=<code>`; `paystack-initialize` computes the amount server-side and reserves it against the transaction reference (`reserve_recovery_discount`); `applyPaystackPayment` accepts a non-full-price charge only if it matches that reservation (`_shared/recoveryDiscount.ts`) and then redeems it. New sync points: `discountedAmountCents` (TS) mirrors `recovery_discounted_amount_cents()` (SQL), and the reconcile preview in the new SQL file (which supersedes the one in `reconcile-paid-events-2026-11.sql`) plus `TIER_PRICES`/`classifyPayment` must keep accepting the same discounted amounts as `TIER_CONFIG`-based checks.
+
 **Email (Resend, sent only from Edge Functions)**: Supabase's own email
 sending covers auth emails only (signup confirmation, password reset) —
 anything else goes through Resend via a shared `supabase/functions/_shared/resend.ts`

@@ -195,6 +195,13 @@ file):
     the file). Only events created in the last 14 days with a confirmed owner email are
     nudged; run the function once by hand and review before enabling the cron job. Needs
     `reviewer-security` before it is applied.
+30. `recovery-discount-2026-12.sql` — one-time 10% recovery discount carried by the
+    second ("pre_event") nudge email: `event_discounts` table (service_role only) and the
+    `create_/get_/reserve_/redeem_recovery_discount` functions, and a replacement
+    `reconcile_paid_events_preview()` that accepts a payment matching the reserved discount.
+    Apply after items 27 and 29, THEN deploy `paystack-initialize`, `paystack-webhook`,
+    `paystack-verify` and `nudge-unpaid-events`. Rollback is in the file header.
+    Needs `reviewer-security` before it is applied.
 
 Files 1-9 must be applied for the app to work — signup, event creation,
 guest joining, organizers seeing their own event's gallery, per-guest
