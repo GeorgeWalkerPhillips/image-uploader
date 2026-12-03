@@ -103,8 +103,18 @@ function PrivacyPolicy() {
         <p>
           We use your browser's local storage to remember your session (so
           you don't have to sign in every visit) and, for guests, to
-          pre-fill the display name you entered last time. We don't use
-          third-party advertising or tracking cookies.
+          pre-fill the display name you entered last time.
+        </p>
+        <p>
+          On our public website pages only, and only if you click Accept on
+          the cookie banner, we load Google Analytics and the Meta (Facebook)
+          Pixel. They tell us which pages and ads bring visitors, and when an
+          event is created or paid for, so we can measure and improve our
+          advertising. If you click No thanks, neither is loaded. We don't
+          load them for guests on event pages (the camera and gallery), and
+          never inside the private Wedding Planner. We don't send your event
+          names, photos or guest details to them. You can change your mind by
+          clearing this site's data in your browser.
         </p>
 
         <h2>Changes to this policy</h2>

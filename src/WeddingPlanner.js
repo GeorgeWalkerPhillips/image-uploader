@@ -4,6 +4,7 @@ import { FaCheck, FaLock } from 'react-icons/fa';
 import { toast } from 'react-toastify';
 import { WEDDING_PLANNER } from './services/pricingTiers';
 import { startCheckout, verifyPurchase } from './services/weddingPlannerService';
+import { trackEvent, trackPurchaseOnce } from './analytics/analytics';
 import { useAuth } from './context/AuthContext';
 import { useWeddingPlannerStatus, hasPlannerAccess } from './hooks/useWeddingPlannerStatus';
 import { SiteNav } from './components/SiteNav';
@@ -132,6 +133,10 @@ function WeddingPlanner() {
     setBusy(true);
     setCheckoutError(null);
     try {
+      trackEvent('begin_checkout', {
+        item: 'wedding_planner',
+        value: WEDDING_PLANNER.amountCents / 100,
+      });
       await startCheckout(); // redirects the whole page on success
     } catch (err) {
       setCheckoutError(err.message || 'Could not start checkout. Please try again.');
@@ -170,6 +175,13 @@ function WeddingPlanner() {
           last = 'error';
         }
         if (last === 'paid' || last === 'already_paid') {
+          // Server-confirmed only; deduped per reference so reloads don't recount.
+          if (last === 'paid') {
+            trackPurchaseOnce(ref, {
+              item: 'wedding_planner',
+              value: WEDDING_PLANNER.amountCents / 100,
+            });
+          }
           await refresh();
           setVerify('paid');
           return;

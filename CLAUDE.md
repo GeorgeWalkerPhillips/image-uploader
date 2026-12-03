@@ -150,6 +150,16 @@ Project subagents, used in this order for non-trivial changes:
 
 Rules for all agents: RLS and DB triggers are the enforcement layer; never deploy, apply SQL, push to `main` or open PRs without the user's explicit say-so; tests are never skipped or weakened to get green. Tester evidence goes in `test-evidence/` (git-ignored); testers never trigger real Paystack payments or touch production data. The generic engineering skills they lean on are in `.claude/skills/` (installed from `addyosmani/agent-skills`, pinned in `skills-lock.json`).
 
+## Analytics (`src/analytics/`)
+
+Consent-gated GA4 + Meta Pixel for ad measurement. Nothing loads unless `REACT_APP_GA4_ID` /
+`REACT_APP_META_PIXEL_ID` are set **and** the visitor clicks Accept in the banner
+(`AnalyticsConsent`, choice in localStorage `valere:analyticsConsent`). Never tracked: `/hq`, `/camera`,
+`/gallery`, `/reset-password`, guest `/?event=` links. Page URLs sent to third parties are path +
+`utm_*`/`gclid` only (event ids, payment references, invite tokens never leave). Events:
+`event_created`, `begin_checkout`, `purchase` (only after the server confirms payment, deduped per
+reference). `src/wedding/` must not call it. The privacy policy describes this; keep both in step.
+
 ## Wedding HQ (`src/wedding/`, route `/hq`, private)
 
 A private wedding/honeymoon planner that lives inside this app but is unrelated

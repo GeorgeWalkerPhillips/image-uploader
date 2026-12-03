@@ -19,6 +19,7 @@ import WeddingPlanner from './WeddingPlanner';
 import About from './About';
 import Partners from './Partners';
 import { ReferralCapture } from './components/ReferralCapture';
+import { AnalyticsConsent } from './analytics/AnalyticsConsent';
 import { GuidesIndex, GuidePage } from './guides/Guides';
 import { BlogIndex, BlogPostPage } from './blog/Blog';
 import './App.css';
@@ -30,6 +31,7 @@ function App() {
     <AuthProvider>
       <AuthCallbackRedirect />
       <ReferralCapture />
+      <AnalyticsConsent />
       <Routes>
         <Route path="/" element={<Home />} />
         <Route path="/camera" element={<CameraCapture />} />

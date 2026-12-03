@@ -18,6 +18,7 @@ import { PricingModal } from './components/PricingModal';
 import { UserBadge } from './components/UserBadge';
 import { TIERS, formatGuestCap, formatPhotoCap } from './services/pricingTiers';
 import { initializePaystackTransaction, verifyPaystackPayment } from './services/paystackService';
+import { trackEvent, trackPurchaseOnce } from './analytics/analytics';
 import { sendEventCreatedEmail } from './services/emailService';
 import { logError } from './services/errorLogger';
 import { attributeNewEvent } from './services/referralService';
@@ -84,9 +85,11 @@ function AdminEventManager() {
     try {
       const { data } = await supabase
         .from('events')
-        .select('is_paid')
+        .select('is_paid, tier')
         .eq('id', eventId)
         .single();
+
+      let paidTier = data?.tier;
 
       if (!data?.is_paid) {
         try {
@@ -100,10 +103,11 @@ function AdminEventManager() {
             await new Promise((resolve) => setTimeout(resolve, 2000));
             const { data: retry } = await supabase
               .from('events')
-              .select('is_paid')
+              .select('is_paid, tier')
               .eq('id', eventId)
               .single();
             paid = !!retry?.is_paid;
+            if (paid) paidTier = retry.tier;
           }
           if (!paid) {
             toast.error(
@@ -113,6 +117,16 @@ function AdminEventManager() {
             return;
           }
         }
+      }
+
+      // Only report a purchase the server has confirmed (is_paid), never the
+      // return URL alone. The value comes from the tier price, display only.
+      const paidTierConfig = TIERS[paidTier];
+      if (paidTierConfig && reference) {
+        trackPurchaseOnce(reference, {
+          value: paidTierConfig.amountCents / 100,
+          tier: paidTierConfig.key,
+        });
       }
 
       toast.success('Payment confirmed! Your event is live.');
@@ -196,6 +210,10 @@ function AdminEventManager() {
       // event redirects to Paystack. The server validates the code.
       if (tier.key !== 'free') await attributeNewEvent(data.id);
 
+      // Funnel signal for ad optimisation (no-op without consent). Free events
+      // are the main top-of-funnel conversion; paid ones also fire checkout.
+      trackEvent('event_created', { tier: tier.key });
+
       setEventName('');
       setDescription('');
       setStartDate('');
@@ -237,6 +255,8 @@ function AdminEventManager() {
       if (!authorizationUrl) {
         throw new Error('Paystack did not return a checkout URL');
       }
+
+      trackEvent('begin_checkout', { tier: tier.key, value: tier.amountCents / 100 });
 
       // Full redirect to Paystack's hosted checkout page — no client SDK
       // involved, matches how the previous Stripe redirect flow worked.
