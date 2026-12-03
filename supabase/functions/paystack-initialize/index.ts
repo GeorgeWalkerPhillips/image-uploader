@@ -130,7 +130,7 @@ Deno.serve(async (req) => {
       if (!Array.isArray(reserved) || reserved.length === 0) return invalid();
 
       amount = discounted;
-      discountMeta = { discountCode, discountPercent: percent, expectedAmountCents: discounted };
+      discountMeta = { discountPercent: percent, expectedAmountCents: discounted };
     }
 
     const response = await fetch("https://api.paystack.co/transaction/initialize", {

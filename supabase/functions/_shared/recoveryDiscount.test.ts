@@ -10,7 +10,7 @@
 import "./denoShim.testutil.ts";
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { discountedAmountCents, isAcceptableChargeAmount, type DiscountRow } from "./recoveryDiscount";
+import { discountedAmountCents, isAcceptableChargeAmount, type DiscountRow, type ReservationRow } from "./recoveryDiscount";
 import { applyPaystackPayment, TIER_CONFIG } from "./paystackPayment";
 import { classifyPayment } from "./reconcilePaidEvents";
 import { buildNudgeEmail, type NudgeCandidate } from "./unpaidEventNudge";
@@ -53,14 +53,14 @@ const PRICE = 39900;
 const goodRow = (over: Partial<DiscountRow> = {}): DiscountRow => ({
   percent: 10,
   expires_at: "2099-01-01T00:00:00Z",
-  reserved_reference: REF,
-  reserved_amount_cents: 35900,
-  reserved_at: "2026-12-01T00:00:00Z",
   redeemed_at: null,
   ...over,
 });
+const goodRes = (over: Partial<ReservationRow> = {}): ReservationRow => ({
+  reference: REF, amount_cents: 35900, reserved_at: "2026-12-01T00:00:00Z", ...over,
+});
 const ok = (over: Partial<Parameters<typeof isAcceptableChargeAmount>[0]> = {}) =>
-  isAcceptableChargeAmount({ chargedCents: 35900, priceCents: PRICE, reference: REF, discount: goodRow(), ...over });
+  isAcceptableChargeAmount({ chargedCents: 35900, priceCents: PRICE, reference: REF, discount: goodRow(), reservations: [goodRes()], ...over });
 
 test("acceptable: a matching reservation is accepted", () => assert.equal(ok(), true));
 
@@ -77,7 +77,8 @@ test("acceptable: no discount row means only full price", () => {
 test("acceptable: forged amounts are refused", () => {
   assert.equal(ok({ chargedCents: 100 }), false);
   assert.equal(ok({ chargedCents: 35901 }), false);
-  assert.equal(ok({ chargedCents: 30000, discount: goodRow({ reserved_amount_cents: 30000 }) }), false); // reserved != computed
+  assert.equal(ok({ chargedCents: 30000, reservations: [goodRes({ amount_cents: 30000 })] }), false); // reserved != computed
+  assert.equal(ok({ reservations: [goodRes({ amount_cents: 30000 })] }), false); // charge != reserved amount
   assert.equal(ok({ chargedCents: "35900" }), false);
   assert.equal(ok({ chargedCents: 35900.5 }), false);
   assert.equal(ok({ discount: goodRow({ percent: 20 }) }), false); // reservation does not match the row's percent
@@ -86,16 +87,25 @@ test("acceptable: forged amounts are refused", () => {
 test("acceptable: wrong reference is refused", () => {
   assert.equal(ok({ reference: "cbv-other-ref" }), false);
   assert.equal(ok({ reference: undefined }), false);
-  assert.equal(ok({ discount: goodRow({ reserved_reference: null }) }), false);
+  assert.equal(ok({ reservations: [] }), false);
+  assert.equal(ok({ reservations: null }), false);
 });
 
 test("acceptable: expired reservation is refused, one made before expiry is honoured later", () => {
-  assert.equal(ok({ discount: goodRow({ expires_at: "2026-12-01T00:00:00Z", reserved_at: "2026-12-02T00:00:00Z" }) }), false);
-  assert.equal(ok({ discount: goodRow({ expires_at: "2026-12-02T00:00:00Z", reserved_at: "2026-12-01T23:59:00Z" }) }), true);
+  assert.equal(ok({ discount: goodRow({ expires_at: "2026-12-01T00:00:00Z" }), reservations: [goodRes({ reserved_at: "2026-12-02T00:00:00Z" })] }), false);
+  assert.equal(ok({ discount: goodRow({ expires_at: "2026-12-02T00:00:00Z" }), reservations: [goodRes({ reserved_at: "2026-12-01T23:59:00Z" })] }), true);
 });
 
 test("acceptable: already redeemed is refused", () => {
   assert.equal(ok({ discount: goodRow({ redeemed_at: "2026-12-02T00:00:00Z" }) }), false);
+});
+
+test("acceptable: ANY of several reservations for the event may match", () => {
+  const REF2 = "cbv-00000000-0000-4000-8000-0000000000e1-def456";
+  const both = [goodRes(), goodRes({ reference: REF2 })];
+  assert.equal(ok({ reservations: both }), true);
+  assert.equal(ok({ reference: REF2, reservations: both }), true);
+  assert.equal(ok({ reference: "cbv-third", reservations: both }), false);
 });
 
 // ---- applyPaystackPayment integration -----------------------------------------------
@@ -105,12 +115,13 @@ const EVT = "00000000-0000-4000-8000-0000000000e1";
 // deno-lint-ignore no-explicit-any
 type Row = Record<string, any>;
 
-function makeDb(discount: Row | null) {
+function makeDb(discount: Row | null, reservations: Row[] = discount ? [{ reference: REF, amount_cents: 35900, reserved_at: "2026-12-01T00:00:00Z" }] : []) {
   const t: Record<string, Row[]> = {
     events: [{ id: EVT, name: "Test Event", tier: "growth", created_by: OWNER, is_paid: false, start_date: "2026-12-20", end_date: "2026-12-21" }],
     payments: [],
     user_profiles: [{ id: OWNER, email: "owner@example.test", full_name: "Test Owner" }],
     event_discounts: discount ? [{ event_id: EVT, ...discount }] : [],
+    event_discount_reservations: reservations.map((r) => ({ event_id: EVT, ...r })),
     wedding_planner_entitlements: [],
     error_logs: [],
   };
@@ -119,8 +130,9 @@ function makeDb(discount: Row | null) {
     rpc: async (name: string, args: Row) => {
       rpcCalls.push({ name, args });
       if (name === "redeem_recovery_discount") {
-        const r = t.event_discounts.find((d) => d.event_id === args.p_event_id && d.reserved_reference === args.p_reference && !d.redeemed_at);
-        if (r) r.redeemed_at = "2026-12-03T00:00:00Z";
+        const has = t.event_discount_reservations.some((x) => x.event_id === args.p_event_id && x.reference === args.p_reference);
+        const r = t.event_discounts.find((d) => d.event_id === args.p_event_id && !d.redeemed_at);
+        if (has && r) r.redeemed_at = "2026-12-03T00:00:00Z";
       }
       return { data: null, error: null };
     },
@@ -161,7 +173,7 @@ function quietFetch() {
 }
 
 const txn = (amount: number, reference = REF) => ({ reference, status: "success", currency: "ZAR", amount, metadata: {} });
-const reserved = (over: Row = {}) => ({ percent: 10, expires_at: "2099-01-01T00:00:00Z", reserved_reference: REF, reserved_amount_cents: 35900, reserved_at: "2026-12-01T00:00:00Z", redeemed_at: null, ...over });
+const reserved = (over: Row = {}) => ({ percent: 10, expires_at: "2099-01-01T00:00:00Z", redeemed_at: null, ...over });
 
 test("apply: reserved discounted charge unlocks the event, records the payment and redeems", async () => {
   const restore = quietFetch();
@@ -175,6 +187,24 @@ test("apply: reserved discounted charge unlocks the event, records the payment a
     // replay after redemption stays idempotent (payment already recorded)
     const again = await applyPaystackPayment(client, EVT, txn(35900));
     assert.deepEqual(again, { ok: true, alreadyPaid: true, tier: "growth" });
+  } finally { restore(); }
+});
+
+test("apply: two reservations for one event: paying the first succeeds, the second is then refused", async () => {
+  const restore = quietFetch();
+  try {
+    const REF2 = "cbv-00000000-0000-4000-8000-0000000000e1-def456";
+    const { t, client } = makeDb(reserved(), [
+      { reference: REF, amount_cents: 35900, reserved_at: "2026-12-01T00:00:00Z" },
+      { reference: REF2, amount_cents: 35900, reserved_at: "2026-12-01T00:00:05Z" },
+    ]);
+    const first = await applyPaystackPayment(client, EVT, txn(35900, REF));
+    assert.deepEqual(first, { ok: true, alreadyPaid: false, tier: "growth" });
+    assert.ok(t.event_discounts[0].redeemed_at);
+    const second = await applyPaystackPayment(client, EVT, txn(35900, REF2));
+    assert.equal(second.ok, false);
+    if (!second.ok) assert.match(second.error, /Amount mismatch/);
+    assert.equal(t.payments.length, 1);
   } finally { restore(); }
 });
 
@@ -196,6 +226,7 @@ test("apply: forged, wrong-reference, expired, redeemed and missing-row charges 
       ["forged amount", reserved(), 10000, REF],
       ["wrong reference", reserved(), 35900, "cbv-someone-else"],
       ["expired", reserved({ expires_at: "2026-11-01T00:00:00Z" }), 35900, REF],
+      ["unreserved reference", reserved(), 35900, "cbv-someone-else"],
       ["redeemed", reserved({ redeemed_at: "2026-12-02T00:00:00Z" }), 35900, REF],
       ["no row", null, 35900, REF],
     ];

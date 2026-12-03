@@ -181,9 +181,10 @@ test("wrong amount: same response and writes as before; only read-only discount 
   assert.equal(cur.status, old.status);
   assert.equal(cur.text, old.text);
   assert.deepEqual(cur.fetches, old.fetches);
-  const extra = cur.calls.filter((c) => c[1] === "payments" || c[1] === "event_discounts");
+  const lookup = (c) => c[1] === "payments" || c[1] === "event_discounts" || c[1] === "event_discount_reservations";
+  const extra = cur.calls.filter(lookup);
   assert.ok(extra.length > 0 && extra.every((c) => c[0] === "select" || c[0] === "eq"), "only reads were added");
-  assert.deepEqual(cur.calls.filter((c) => c[1] !== "payments" && c[1] !== "event_discounts"), old.calls);
+  assert.deepEqual(cur.calls.filter((c) => !lookup(c)), old.calls);
   assert.equal(touched(cur, "events") && cur.calls.some((c) => c[0] === "update" || c[0] === "insert"), false);
 });
 

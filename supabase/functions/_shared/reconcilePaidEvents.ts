@@ -47,9 +47,13 @@ export interface FixedRow {
 // Classification (mirrors the SQL preview rules; the SQL is authoritative)
 // ---------------------------------------------------------------------------
 
-// Mirrors the SQL preview: a payment whose reference and amount equal the event's
-// reserved discount, and the amount is the discounted price. Redeemed rows still
-// count (the redeem happens right after the unlock).
+// Mirrors the SQL preview (recovery-discount-2026-12.sql): `reservedDiscount` is the
+// event's reservation FOR THIS payment's reference (event_discount_reservations is
+// keyed by reference), with the discount's percent. It matches when reference and
+// amount agree and the amount is the discounted price. Like the SQL (and unlike
+// recoveryDiscount.ts, which guards new charges) it ignores redeemed_at and
+// reserved_at: the payment is already recorded. The SQL is authoritative;
+// reconcile-paid-events/index.ts does not call this.
 function matchesReservedDiscount(
   input: { amountCents: number | null; paymentReference?: string | null; reservedDiscount?: { percent: number; reservedReference: string | null; reservedAmountCents: number | null } | null },
   priceCents: number

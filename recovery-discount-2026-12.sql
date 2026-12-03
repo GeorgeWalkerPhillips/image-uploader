@@ -10,7 +10,7 @@
 -- discounted charge that matches that reservation exactly.
 --
 -- Contents (re-runnable; apply in order):
---   BATCH 1  public.event_discounts                       (service_role only)
+--   BATCH 1  public.event_discounts + event_discount_reservations   (service_role only)
 --   BATCH 2  public.recovery_discounted_amount_cents()    pure price maths (SYNC POINT)
 --   BATCH 3  create / get / reserve / redeem functions    (service_role only)
 --   BATCH 4  reconcile_paid_events_preview() redefined    (so reconcile accepts a reserved discount)
@@ -23,15 +23,27 @@
 -- safely when they are missing: nudge sends no offer, a code is refused.)
 --
 -- DEVIATIONS FROM THE BRIEF (deliberate):
---   * extra column reserved_at, so a charge reserved after expires_at is never accepted;
+--   * reservations live in their own table, one row per Paystack reference
+--     (event_discount_reservations), so double-clicks / two tabs can reserve several
+--     references for one event and the genuine first payment is never invalidated;
+--     reserved_at lets a reservation made after expires_at be refused;
 --   * extra function get_recovery_discount(): paystack-initialize needs the percent to
 --     compute the amount BEFORE it can call reserve_recovery_discount(..., amount);
 --   * reconcile_paid_events() itself is NOT re-created: its body is unchanged and it only
 --     reads reconcile_paid_events_preview(), which IS replaced here. Its behaviour for
 --     discounted payments follows from the preview.
---   * reconcile accepts a matching reservation even if redeemed_at is set (redeem happens
---     right after the unlock, so a later re-lock must still be fixable). The Edge Function
---     helper (recoveryDiscount.ts) requires non-redeemed for NEW charges.
+--   * DIFFERENCE BETWEEN THE TWO ACCEPTANCE CHECKS (intentional):
+--       - recoveryDiscount.ts (webhook/verify, NEW charges): needs the discount NOT redeemed,
+--         a reservation with this exact reference + amount, the amount equal to the computed
+--         discounted price, and reserved_at <= expires_at. (A replay of an already-recorded
+--         payment is accepted separately via the payments row.)
+--       - reconcile_paid_events_preview() (below, payments ALREADY recorded): needs the same
+--         reference + amount + computed price match but IGNORES redeemed_at and reserved_at,
+--         because redeem happens right after the unlock, and a recorded payment passed the
+--         strict check when it was recorded; a later re-lock must still be fixable.
+--
+-- KNOWN LIMITATION (accepted): one discount per EVENT, not per owner. An organizer who
+-- creates several unpaid events can receive one discount for each.
 --
 -- SYNC POINTS: recovery_discounted_amount_cents() mirrors discountedAmountCents() in
 -- supabase/functions/_shared/recoveryDiscount.ts; the tier prices in the preview below
@@ -42,7 +54,8 @@
 -- discount stay unlocked):
 --   1. re-create the previous reconcile_paid_events_preview() by re-running BATCH 1 of
 --      reconcile-paid-events-2026-11.sql (create or replace; safe);
---   2. drop function public.redeem_recovery_discount(uuid, text);
+--   2. drop table public.event_discount_reservations;
+--      drop function public.redeem_recovery_discount(uuid, text);
 --      drop function public.reserve_recovery_discount(uuid, text, text, integer);
 --      drop function public.get_recovery_discount(uuid, text);
 --      drop function public.create_recovery_discount(uuid);
@@ -57,9 +70,6 @@ create table if not exists public.event_discounts (
   code                    text not null unique,
   percent                 integer not null check (percent between 1 and 20),
   expires_at              timestamptz not null,
-  reserved_reference      text,
-  reserved_amount_cents   integer,
-  reserved_at             timestamptz,
   redeemed_at             timestamptz,
   created_at              timestamptz not null default now()
 );
@@ -67,6 +77,18 @@ create table if not exists public.event_discounts (
 alter table public.event_discounts enable row level security;
 -- No policies: only service_role (which bypasses RLS) ever reads or writes this.
 revoke all on public.event_discounts from anon, authenticated;
+
+-- One row per Paystack reference reserved at the discounted amount.
+create table if not exists public.event_discount_reservations (
+  reference    text primary key,
+  event_id     uuid not null references public.events(id) on delete cascade,
+  amount_cents integer not null check (amount_cents >= 100),
+  reserved_at  timestamptz not null default now()
+);
+create index if not exists event_discount_reservations_event_idx on public.event_discount_reservations (event_id);
+
+alter table public.event_discount_reservations enable row level security;
+revoke all on public.event_discount_reservations from anon, authenticated;
 
 -- BATCH 2
 -- Whole-rand price after a percentage discount: rounded half up to the nearest
@@ -148,9 +170,10 @@ as $$
      and e.tier in ('starter', 'growth', 'unlimited');
 $$;
 
--- (b) Records the reservation (this reference, this amount) if the code matches the
--- event, is unexpired and unredeemed. Returns the percent, or NO ROWS if invalid.
--- A later checkout for the same event replaces an earlier unredeemed reservation.
+-- (b) Records a reservation (this reference, this amount) if the code matches the
+-- event, is unexpired and unredeemed, and the event is still unpaid. Several
+-- references may be reserved for one event (double-click, two tabs). Returns the
+-- percent, or NO ROWS if invalid (or the reference was already reserved).
 create or replace function public.reserve_recovery_discount(
   p_event_id     uuid,
   p_code         text,
@@ -168,24 +191,28 @@ begin
   end if;
 
   return query
-    update public.event_discounts d
-       set reserved_reference    = p_reference,
-           reserved_amount_cents = p_amount_cents,
-           reserved_at           = pg_catalog.now()
-      from public.events e
-     where d.event_id = p_event_id
-       and e.id = d.event_id
-       and d.code = p_code
-       and d.redeemed_at is null
-       and d.expires_at > pg_catalog.now()
-       and e.is_paid is not true
-       and e.payment_status is distinct from 'completed'
-       and e.tier in ('starter', 'growth', 'unlimited')
-    returning d.percent;
+    with ok as (
+      select d.event_id, d.percent
+        from public.event_discounts d
+        join public.events e on e.id = d.event_id
+       where d.event_id = p_event_id
+         and d.code = p_code
+         and d.redeemed_at is null
+         and d.expires_at > pg_catalog.now()
+         and e.is_paid is not true
+         and e.payment_status is distinct from 'completed'
+         and e.tier in ('starter', 'growth', 'unlimited')
+    ), ins as (
+      insert into public.event_discount_reservations (reference, event_id, amount_cents)
+      select p_reference, ok.event_id, p_amount_cents from ok
+      on conflict (reference) do nothing
+      returning event_id
+    )
+    select ok.percent from ok join ins on ins.event_id = ok.event_id;
 end;
 $$;
 
--- (c) Marks the discount used, only for the reserved reference. Returns true if
+-- (c) Marks the discount used, only for a reserved reference of this event. Returns true if
 -- this call redeemed it (false when already redeemed or the reference differs).
 create or replace function public.redeem_recovery_discount(p_event_id uuid, p_reference text)
 returns boolean
@@ -196,11 +223,14 @@ as $$
 declare
   v_rows integer;
 begin
-  update public.event_discounts
+  update public.event_discounts d
      set redeemed_at = pg_catalog.now()
-   where event_id = p_event_id
-     and reserved_reference = p_reference
-     and redeemed_at is null;
+   where d.event_id = p_event_id
+     and d.redeemed_at is null
+     and exists (
+       select 1 from public.event_discount_reservations r
+        where r.reference = p_reference and r.event_id = p_event_id
+     );
   get diagnostics v_rows = row_count;
   return v_rows > 0;
 end;
@@ -208,8 +238,8 @@ $$;
 
 -- BATCH 4
 -- Same as reconcile-paid-events-2026-11.sql BATCH 1 except: the amount check also
--- accepts a payment whose reference and amount match this event's reserved
--- discount (and equal the discounted price). Everything else is identical.
+-- accepts a payment whose reference has a reservation for this event with the same
+-- amount (and that amount equals the discounted price; redeemed_at is ignored). Everything else is identical.
 create or replace function public.reconcile_paid_events_preview()
 returns table (
   event_id             uuid,
@@ -251,8 +281,8 @@ as $$
         when p.amount_cents is distinct from t.price_cents
              and not (
                d.event_id is not null
-               and d.reserved_reference = p.payment_reference
-               and d.reserved_amount_cents = p.amount_cents
+               and r.reference is not null
+               and r.amount_cents = p.amount_cents
                and p.amount_cents = public.recovery_discounted_amount_cents(t.price_cents, d.percent)
              ) then
           'payment amount does not match the tier price'
@@ -266,6 +296,8 @@ as $$
     join public.events e on e.id = p.event_id
     left join tiers t on t.tier = e.tier
     left join public.event_discounts d on d.event_id = e.id
+    left join public.event_discount_reservations r
+           on r.reference = p.payment_reference and r.event_id = e.id
     where p.status = 'succeeded'
       and p.created_at >= now() - interval '14 days'
       and p.created_at <  now() - interval '2 minutes'
@@ -304,8 +336,8 @@ notify pgrst, 'reload schema';
 
 -- ----------------------------------------------------------------------------
 -- VERIFY (read-only):
---   select has_table_privilege('anon', 'public.event_discounts', 'select'),
---          has_table_privilege('authenticated', 'public.event_discounts', 'select');  -- false, false
+--   select has_table_privilege(r, t, 'select') from (values ('anon'),('authenticated')) a(r),
+--          (values ('public.event_discounts'),('public.event_discount_reservations')) b(t);  -- all false
 --   select p.proname, r.rolname, has_function_privilege(r.rolname, p.oid, 'execute')
 --     from pg_proc p cross join pg_roles r
 --    where p.pronamespace = 'public'::regnamespace

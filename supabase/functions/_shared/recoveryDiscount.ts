@@ -17,36 +17,43 @@ export function discountedAmountCents(baseCents: number, percent: number): numbe
 export interface DiscountRow {
   percent: number;
   expires_at: string;
-  reserved_reference: string | null;
-  reserved_amount_cents: number | null;
-  reserved_at?: string | null;
   redeemed_at: string | null;
+}
+
+/** One row of event_discount_reservations (one per Paystack reference). */
+export interface ReservationRow {
+  reference: string;
+  amount_cents: number;
+  reserved_at?: string | null;
 }
 
 /**
  * Is `chargedCents` an acceptable amount for a transaction `reference` on a tier
- * priced `priceCents`? Yes if it is the full price, or it exactly matches a live
- * reservation: row not redeemed, reserved for THIS reference, reserved amount equal
- * to the charge, and the charge equal to the server-computed discounted price.
- * A reservation made after the code's expiry is never accepted (the code could not
- * have been reserved then); one made before it is still honoured when Paystack
- * confirms later.
+ * priced `priceCents`? Yes if it is the full price, or if ALL hold: the event's
+ * discount row exists and is not redeemed; ANY of the event's reservations has this
+ * exact reference and amount; the amount equals the server-computed discounted price;
+ * and (when known) the reservation was made at or before expires_at.
+ *
+ * NOT identical to the SQL reconcile_paid_events_preview(), which runs on payments
+ * that are ALREADY recorded: it ignores redeemed_at and reserved_at (see the header of
+ * recovery-discount-2026-12.sql). This helper guards NEW charges.
  */
 export function isAcceptableChargeAmount(input: {
   chargedCents: unknown;
   priceCents: number;
   reference: unknown;
   discount: DiscountRow | null | undefined;
+  reservations: readonly ReservationRow[] | null | undefined;
 }): boolean {
-  const { chargedCents, priceCents, reference, discount } = input;
+  const { chargedCents, priceCents, reference, discount, reservations } = input;
   if (typeof chargedCents !== "number" || !Number.isInteger(chargedCents)) return false;
   if (chargedCents === priceCents) return true;
   if (!discount || discount.redeemed_at) return false;
   if (typeof reference !== "string" || !reference) return false;
-  if (discount.reserved_reference !== reference) return false;
-  if (discount.reserved_amount_cents !== chargedCents) return false;
-  if (discount.reserved_at) {
-    const reservedAt = Date.parse(discount.reserved_at);
+  const match = (reservations ?? []).find((r) => r.reference === reference && r.amount_cents === chargedCents);
+  if (!match) return false;
+  if (match.reserved_at) {
+    const reservedAt = Date.parse(match.reserved_at);
     const expiresAt = Date.parse(discount.expires_at);
     if (!Number.isFinite(reservedAt) || !Number.isFinite(expiresAt) || reservedAt > expiresAt) return false;
   }

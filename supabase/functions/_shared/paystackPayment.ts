@@ -13,7 +13,7 @@
 import { sendEmail } from "./resend.ts";
 import { siteOriginFrom } from "./siteOrigin.ts";
 import { wrapEmail, emailHeading, emailButton, emailFootnote, qrCodeImage } from "./emailTemplate.ts";
-import { isAcceptableChargeAmount, type DiscountRow } from "./recoveryDiscount.ts";
+import { isAcceptableChargeAmount, type DiscountRow, type ReservationRow } from "./recoveryDiscount.ts";
 
 export const TIER_CONFIG: Record<
   string,
@@ -204,7 +204,7 @@ export async function applyPaystackPayment(
 // exact reference + amount is already recorded for this event (it passed this
 // check on an earlier attempt, so a webhook retry / verify replay after the
 // discount was redeemed stays idempotent), or a live reservation matches
-// (recoveryDiscount.ts). Any lookup failure means "not acceptable".
+// (recoveryDiscount.ts; stricter than the SQL reconcile preview, see its docs). Any lookup failure means "not acceptable".
 async function isReservedDiscountCharge(
   supabaseAdmin: AdminClient,
   eventId: string,
@@ -221,14 +221,22 @@ async function isReservedDiscountCharge(
 
     const { data: row } = await supabaseAdmin
       .from("event_discounts")
-      .select("percent, expires_at, reserved_reference, reserved_amount_cents, reserved_at, redeemed_at")
+      .select("percent, expires_at, redeemed_at")
       .eq("event_id", eventId)
+      .maybeSingle();
+    // Reservations are keyed by reference (many per event); fetch the one for this charge.
+    const { data: reservation } = await supabaseAdmin
+      .from("event_discount_reservations")
+      .select("reference, amount_cents, reserved_at")
+      .eq("event_id", eventId)
+      .eq("reference", txn.reference)
       .maybeSingle();
     return isAcceptableChargeAmount({
       chargedCents: txn.amount,
       priceCents,
       reference: txn.reference,
       discount: (row ?? null) as DiscountRow | null,
+      reservations: reservation ? [reservation as ReservationRow] : [],
     });
   } catch {
     return false;
