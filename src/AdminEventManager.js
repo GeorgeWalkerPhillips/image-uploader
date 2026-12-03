@@ -43,6 +43,9 @@ function AdminEventManager() {
   const [showPricingModal, setShowPricingModal] = useState(false);
   const [pendingEvent, setPendingEvent] = useState(null);
   const [confirmingPayment, setConfirmingPayment] = useState(false);
+  // One-time recovery code from the abandoned-checkout email, held in memory
+  // only (stripped from the URL on load). The server decides the price.
+  const [recovery, setRecovery] = useState(null); // { eventId, code }
 
   const fetchEvents = React.useCallback(async () => {
     if (!user) return;
@@ -157,6 +160,15 @@ function AdminEventManager() {
     } else if (paymentStatus === 'cancelled') {
       toast.info('Payment cancelled');
       setSearchParams({});
+    } else if (searchParams.get('code')) {
+      const code = searchParams.get('code');
+      const recoveryEventId = searchParams.get('event');
+      if (recoveryEventId && code) setRecovery({ eventId: recoveryEventId, code });
+      // Never leave the code in the address bar or history.
+      const next = new URLSearchParams(searchParams);
+      next.delete('code');
+      next.delete('event');
+      setSearchParams(next, { replace: true });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -252,26 +264,39 @@ function AdminEventManager() {
     }
   };
 
-  const initiatePayment = async (eventId, name, tier, isNewEvent = true) => {
+  const initiatePayment = async (eventId, name, tier, isNewEvent = true, discountCode = null) => {
     try {
       const { authorization_url: authorizationUrl } = await initializePaystackTransaction(
         eventId,
         name,
         user.id,
         user.email,
-        tier.key
+        tier.key,
+        discountCode || undefined
       );
 
       if (!authorizationUrl) {
         throw new Error('Paystack did not return a checkout URL');
       }
 
-      trackEvent('begin_checkout', { tier: tier.key, value: tier.amountCents / 100 });
+      // With a discount the charge differs from the list price and only the
+      // server knows it, so report no value rather than a wrong one.
+      trackEvent(
+        'begin_checkout',
+        discountCode ? { tier: tier.key } : { tier: tier.key, value: tier.amountCents / 100 }
+      );
 
       // Full redirect to Paystack's hosted checkout page — no client SDK
       // involved, matches how the previous Stripe redirect flow worked.
       window.location.href = authorizationUrl;
     } catch (error) {
+      if (error?.code === 'invalid_discount') {
+        // Do not auto-charge full price: drop the code and let the user press
+        // Complete Payment again.
+        setRecovery(null);
+        toast.error('This offer has expired or was already used. You can still complete payment at the normal price.');
+        return;
+      }
       // Only clean up by deleting the event on the brand-new-event path —
       // if we never even made it to Paystack's checkout page right after
       // creating it, don't leave that half-finished event sitting on the
@@ -292,7 +317,8 @@ function AdminEventManager() {
     const tier = TIERS[event.tier];
     if (!tier) return;
     toast.info('Redirecting to secure payment...');
-    await initiatePayment(event.id, event.name, tier, false);
+    const code = recovery && recovery.eventId === event.id ? recovery.code : null;
+    await initiatePayment(event.id, event.name, tier, false, code);
   };
 
   const updateEvent = async (id) => {
@@ -550,6 +576,11 @@ function AdminEventManager() {
                             <strong>Expires:</strong> {formatDate(event.expiry_date)}
                           </p>
                         </div>
+                        {pendingPayment && recovery && recovery.eventId === event.id && (
+                          <p className={styles.recoveryBanner} role="status">
+                            Your recovery offer is applied. You will see the discounted price at checkout.
+                          </p>
+                        )}
                         {expired && (
                           <div className={styles.expiredBadge}>Expired</div>
                         )}
