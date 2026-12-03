@@ -392,3 +392,14 @@
     min-width: 80px;
   }
 }
+
+.recoveryBanner {
+  margin: 0.75rem 0 0;
+  padding: 0.6rem 0.75rem;
+  border-radius: 8px;
+  background: #ecfdf5;
+  color: #065f46;
+  font-size: 0.9rem;
+  font-weight: 600;
+  line-height: 1.35;
+}

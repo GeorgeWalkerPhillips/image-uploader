@@ -60,3 +60,11 @@ test("the footer names the sender and how to stop", () => {
   assert.match(html, /Valere is sending you this/);
   assert.match(html, /stop/i);
 });
+
+test("plan names match the names customers see on the site (src/services/pricingTiers.js)", () => {
+  const expected: Record<string, string> = { starter: "Gathering", growth: "Big Day", unlimited: "The Whole Reel" };
+  for (const [tier, name] of Object.entries(expected)) {
+    const { html } = buildNudgeEmail({ ...base, tier }, "https://valere.co.za");
+    assert.ok(html.includes(name), `${tier} email should say ${name}`);
+  }
+});

@@ -6,6 +6,8 @@
 // rate-limits alerts, builds the (escaped, PII-free) alert text and orchestrates
 // the run against an injected store so it can be tested with fakes.
 
+import { discountedAmountCents } from "./recoveryDiscount.ts";
+
 // SYNC POINT: the same prices live in the SQL preview function, TIER_CONFIG
 // (paystackPayment.ts), src/services/pricingTiers.js and the billing trigger.
 // reconcilePaidEvents.test.ts fails if this table drifts from TIER_CONFIG.
@@ -45,18 +47,42 @@ export interface FixedRow {
 // Classification (mirrors the SQL preview rules; the SQL is authoritative)
 // ---------------------------------------------------------------------------
 
+// Mirrors the SQL preview (recovery-discount-2026-12.sql): `reservedDiscount` is the
+// event's reservation FOR THIS payment's reference (event_discount_reservations is
+// keyed by reference), with the discount's percent. It matches when reference and
+// amount agree and the amount is the discounted price. Like the SQL (and unlike
+// recoveryDiscount.ts, which guards new charges) it ignores redeemed_at and
+// reserved_at: the payment is already recorded. The SQL is authoritative;
+// reconcile-paid-events/index.ts does not call this.
+function matchesReservedDiscount(
+  input: { amountCents: number | null; paymentReference?: string | null; reservedDiscount?: { percent: number; reservedReference: string | null; reservedAmountCents: number | null } | null },
+  priceCents: number
+): boolean {
+  const d = input.reservedDiscount;
+  if (!d || !input.paymentReference || input.amountCents === null) return false;
+  if (d.reservedReference !== input.paymentReference || d.reservedAmountCents !== input.amountCents) return false;
+  try {
+    return input.amountCents === discountedAmountCents(priceCents, d.percent);
+  } catch {
+    return false;
+  }
+}
+
 export function classifyPayment(input: {
   tier: string;
   amountCents: number | null;
   currency: string | null;
   paymentUserId: string | null;
   eventOwnerId: string | null;
+  /** This payment's reference and the event's reserved recovery discount, if any. */
+  paymentReference?: string | null;
+  reservedDiscount?: { percent: number; reservedReference: string | null; reservedAmountCents: number | null } | null;
 }): { verdict: Verdict; reason: string | null } {
   const price = Object.prototype.hasOwnProperty.call(TIER_PRICES, input.tier) ? TIER_PRICES[input.tier] : null;
   let reason: string | null = null;
   if (!price) reason = "tier is not a paid tier";
   else if (input.currency !== "ZAR") reason = "payment currency is not ZAR";
-  else if (input.amountCents !== price.amountCents) reason = "payment amount does not match the tier price";
+  else if (input.amountCents !== price.amountCents && !matchesReservedDiscount(input, price.amountCents)) reason = "payment amount does not match the tier price";
   else if (!input.paymentUserId || input.paymentUserId !== input.eventOwnerId) {
     reason = "payment owner differs from event owner";
   }

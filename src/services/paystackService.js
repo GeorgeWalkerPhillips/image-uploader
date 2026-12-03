@@ -5,21 +5,42 @@ import { supabase } from '../supabaseClient';
 // trusting the client) and returns an authorization_url — the browser just
 // redirects there and back. No client-side Paystack SDK/public key needed
 // at all, unlike Stripe.js.
-export const initializePaystackTransaction = async (eventId, eventName, userId, userEmail, tierKey) => {
+// `discountCode` is the optional one-time recovery code from the nudge email.
+// The server validates it and decides the discounted amount; the client never
+// computes a price. A bad/expired/used code rejects with `error.code ===
+// 'invalid_discount'` so the caller can say so and let the user retry.
+export const initializePaystackTransaction = async (eventId, eventName, userId, userEmail, tierKey, discountCode) => {
   try {
-    const { data, error } = await supabase.functions.invoke('paystack-initialize', {
-      body: {
-        eventId,
-        eventName,
-        userId,
-        email: userEmail,
-        tier: tierKey,
-      },
-    });
+    const body = {
+      eventId,
+      eventName,
+      userId,
+      email: userEmail,
+      tier: tierKey,
+    };
+    if (discountCode) body.discountCode = discountCode;
 
-    if (error) throw error;
+    const { data, error } = await supabase.functions.invoke('paystack-initialize', { body });
+
+    if (error) {
+      if (discountCode) {
+        let payload = null;
+        try {
+          payload = await error.context?.json();
+        } catch (_) {
+          // body wasn't JSON — fall through to the generic failure
+        }
+        if (payload?.code === 'invalid_discount') {
+          const invalid = new Error('Discount code is invalid, expired or already used');
+          invalid.code = 'invalid_discount';
+          throw invalid;
+        }
+      }
+      throw error;
+    }
     return data;
   } catch (error) {
+    if (error?.code === 'invalid_discount') throw error;
     console.error('Paystack initialize error:', error);
     throw new Error('Failed to start payment');
   }
