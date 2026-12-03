@@ -158,7 +158,14 @@ const EVENT_CASES = {
   "transfer event": { event: "transfer.success", data: { reference: "t1" } },
 };
 
+// The wrong-amount case has ONE intended delta since the recovery discount
+// (recovery-discount-2026-12.sql): before rejecting, the payment path now does
+// read-only lookups of the payments row and the event_discounts row. It has its
+// own strict test below; every other case is compared call-for-call.
+const DISCOUNT_LOOKUP_CASES = new Set(["event payment, wrong amount"]);
+
 for (const [name, payload] of Object.entries(EVENT_CASES)) {
+  if (DISCOUNT_LOOKUP_CASES.has(name)) continue;
   test(`event flow unchanged vs pre-planner snapshot: ${name}`, async () => {
     const before_ = await run(baseline, payload);
     const after_ = await run(current, payload);
@@ -166,6 +173,20 @@ for (const [name, payload] of Object.entries(EVENT_CASES)) {
     assert.equal(touched(after_, "wedding_planner_entitlements"), false);
   });
 }
+
+test("wrong amount: same response and writes as before; only read-only discount lookups are added", async () => {
+  const payload = EVENT_CASES["event payment, wrong amount"];
+  const old = await run(baseline, payload);
+  const cur = await run(current, payload);
+  assert.equal(cur.status, old.status);
+  assert.equal(cur.text, old.text);
+  assert.deepEqual(cur.fetches, old.fetches);
+  const lookup = (c) => c[1] === "payments" || c[1] === "event_discounts" || c[1] === "event_discount_reservations";
+  const extra = cur.calls.filter(lookup);
+  assert.ok(extra.length > 0 && extra.every((c) => c[0] === "select" || c[0] === "eq"), "only reads were added");
+  assert.deepEqual(cur.calls.filter((c) => !lookup(c)), old.calls);
+  assert.equal(touched(cur, "events") && cur.calls.some((c) => c[0] === "update" || c[0] === "insert"), false);
+});
 
 // Unlimited tier: the ONLY differences vs the pre-bundle flow are one extra
 // bundle-entitlement insert and one extra receipt line. Nothing else.

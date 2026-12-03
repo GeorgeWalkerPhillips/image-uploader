@@ -3,6 +3,8 @@
 // not free, at least a day old, event still ahead, not already nudged for that
 // kind), emails each organizer once through Resend, and records the send in
 // event_nudges so it can never repeat. Max two emails per event, ever.
+// The pre_event email carries a one-time recovery discount (create_recovery_discount,
+// recovery-discount-2026-12.sql); if that call fails the normal email is sent.
 //
 // Deploy: supabase functions deploy nudge-unpaid-events --project-ref <ref>
 //   (verify_jwt stays ON, the default: do NOT pass --no-verify-jwt.)
@@ -21,7 +23,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { sendEmail } from "../_shared/resend.ts";
 import { siteOriginFrom } from "../_shared/siteOrigin.ts";
 import { isAuthorized, redactEmails } from "../_shared/reconcilePaidEvents.ts";
-import { buildNudgeEmail, type NudgeCandidate } from "../_shared/unpaidEventNudge.ts";
+import { buildNudgeEmail, type NudgeCandidate, type RecoveryOffer } from "../_shared/unpaidEventNudge.ts";
 
 const supabaseAdmin = createClient(
   Deno.env.get("SUPABASE_URL")!,
@@ -43,6 +45,23 @@ function isRetryable(message: string): boolean {
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
+
+// One-time recovery discount for the pre_event nudge only (recovery-discount-2026-12.sql).
+// Any failure (or no row: already used/expired) means "send the normal email".
+// Never logs the code.
+async function createOffer(eventId: string): Promise<RecoveryOffer | null> {
+  try {
+    const { data, error } = await supabaseAdmin.rpc("create_recovery_discount", { p_event_id: eventId });
+    if (error) throw new Error(error.code ?? "rpc error");
+    const row = Array.isArray(data) ? data[0] : null;
+    if (row && typeof row.code === "string" && typeof row.percent === "number" && typeof row.expires_at === "string") {
+      return { code: row.code, percent: row.percent, expires_at: row.expires_at };
+    }
+  } catch (err) {
+    console.error(`nudge-unpaid-events: no recovery discount for event ${eventId}:`, String((err as Error).message).slice(0, 100));
+  }
+  return null;
+}
 
 Deno.serve(async (req) => {
   if (!isAuthorized(req.headers.get("Authorization"), Deno.env.get("SUPABASE_SERVICE_ROLE_KEY"))) {
@@ -72,7 +91,8 @@ Deno.serve(async (req) => {
 
     if (sent + failed > 0) await sleep(SEND_SPACING_MS);
     try {
-      const { subject, html } = buildNudgeEmail(candidate, origin);
+      const offer = candidate.kind === "pre_event" ? await createOffer(candidate.event_id) : null;
+      const { subject, html } = buildNudgeEmail(candidate, origin, offer);
       await sendEmail({ to: candidate.owner_email, subject, html, replyTo });
       sent++;
     } catch (err) {
