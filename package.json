@@ -38,6 +38,7 @@
     "serve-handler": "^6.1.5"
   },
   "overrides": {
+    "websocket-driver": "0.8.3",
     "svgo": {
       "js-yaml": "3.15.1"
     },
