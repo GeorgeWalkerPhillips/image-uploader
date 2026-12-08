@@ -162,6 +162,24 @@ Consent-gated GA4 + Meta Pixel for ad measurement. Nothing loads unless `REACT_A
 `event_created`, `begin_checkout`, `purchase` (only after the server confirms payment, deduped per
 reference). `src/wedding/` must not call it. The privacy policy describes this; keep both in step.
 
+## Live slideshow (`src/live/`, route `/live`, The Whole Reel only)
+
+Guests' uploads play on a big screen at the event. Eligible = `tier = 'unlimited' AND is_paid`; the same rule
+lives in three places that must stay in step: SQL `tier_has_slideshow()` (`live-slideshow-2026-12.sql`),
+`liveSlideshow: true` / `tierHasLiveSlideshow` in `pricingTiers.js`, and the `tier === 'unlimited' && is_paid` checks in
+`LiveSlideshowPanel` and `Gallery.js`. The screen is anonymous and token-based: `/live#t=<token>` (fragment, never sent to a
+server). `event_slideshows` has RLS on, no policies and no grants; everything goes through SECURITY DEFINER RPCs
+(`enable/get/update/disable_slideshow` for the owner, `slideshow_info/feed/ids` for the screen) that re-check token,
+paid, tier and expiry on every call. They never return `storage_path` or names. The screen polls the feed every 6 s and
+`slideshow_ids` (plus `slideshow_info`, which catches a revoked link) every 10 s; a hidden photo must leave within ~10 s.
+Owners hide/approve in the gallery (`photos.slideshow_approved`); `hold_new` makes new uploads wait for approval (default off).
+Unlimited events also store a 1600px `display_path` (`<storage_path>.display.jpg`, CHECK-pinned), uploaded BEFORE the
+`photos` insert (guests cannot UPDATE), so **apply `live-slideshow-2026-12.sql` before deploying the frontend** or Whole Reel
+uploads fail. `purge-expired-events` and the orphan sweep know about `display_path`; the photos UPDATE trigger limits clients to
+`slideshow_approved`, `thumb_path`, `display_path`. `photos-storage-path-pin-2026-12.sql` (independent; run its pre-check first)
+pins `storage_path` to the row's own event folder. `/live` is in analytics `BLOCKED_PREFIXES`, noindex, and absent from sitemap.
+Spec and API contract: `LIVE_SLIDESHOW_SPEC.md`.
+
 ## Wedding HQ (`src/wedding/`, route `/hq`, private)
 
 A private wedding/honeymoon planner that lives inside this app but is unrelated
