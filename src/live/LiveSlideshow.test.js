@@ -113,6 +113,7 @@ describe('LiveSlideshow display', () => {
         error: null,
       })
       .mockResolvedValueOnce({ data: [row('d', '2026-12-08T10:04:00Z')], error: null });
+    handlers.slideshow_ids.mockResolvedValue({ data: [{ id: 'a' }, { id: 'b' }, { id: 'c' }, { id: 'd' }].map((r) => r.id), error: null });
     render(<LiveSlideshow />);
     await settle();
     expect(shownSrc()).toContain('/c.');
@@ -135,7 +136,7 @@ describe('LiveSlideshow display', () => {
     handlers.slideshow_ids.mockResolvedValue({ data: ['c', 'a'], error: null });
     render(<LiveSlideshow />);
     await settle();
-    await settle(60000); // ids poll removes b
+    await settle(10000); // ids poll removes b
     const seen = new Set();
     for (let i = 0; i < 6; i += 1) {
       await settle(8000);
@@ -169,7 +170,7 @@ describe('LiveSlideshow display', () => {
     await settle();
     expect(shownSrc()).toContain('/a.');
     handlers.slideshow_info.mockResolvedValue({ data: [], error: null });
-    await settle(60000);
+    await settle(10000);
     expect(screen.getByText("This slideshow isn't available")).toBeInTheDocument();
   });
 

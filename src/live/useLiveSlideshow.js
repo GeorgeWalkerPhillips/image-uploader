@@ -3,7 +3,7 @@ import { getPublicPhotoUrl } from '../services/uploadService';
 import { fetchSlideshowInfo, fetchSlideshowFeed, fetchSlideshowIds } from './liveApi';
 
 export const FEED_INTERVAL_MS = 6000;
-export const IDS_INTERVAL_MS = 60000;
+export const IDS_INTERVAL_MS = 10000; // a hidden or removed photo leaves the screen within ~10 s
 export const MAX_BACKOFF_MS = 60000;
 export const MAX_ITEMS = 100; // keep only the newest ~100 in memory
 export const FADE_MS = 1200;

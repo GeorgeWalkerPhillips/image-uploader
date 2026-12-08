@@ -204,7 +204,7 @@ Eligibility everywhere: `tier_has_slideshow(tier)` = `tier = 'unlimited'`, and t
 
 **Frontend behaviours**
 - Route `/live`, token read from `window.location.hash` (`#t=<token>`), lazy chunk in `src/live/`.
-- Polls `slideshow_feed(p_since = newest changed_at seen)` every 6 s and `slideshow_ids` every 60 s (drop removed ids). New photos play next, then the loop continues.
+- Polls `slideshow_feed(p_since = newest changed_at seen)` every 6 s and `slideshow_ids` every 10 s (drop removed ids; also re-checks `slideshow_info` so a revoked link reaches the screen within ~10 s). New photos play next, then the loop continues.
 - Image URL = `getPublicPhotoUrl(display_path || thumb_path)`.
 - Upload: for events with `tier === 'unlimited'` (and paid), after the main upload succeeds, best-effort create a 1600px/0.8 JPEG, upload to `<storage_path>.display.jpg`, then set `display_path` via UPDATE restricted to the owner... NOTE: guests cannot UPDATE photos, so the variant must be uploaded BEFORE the insert and `display_path` included in the INSERT (like `thumb_path`). If the variant fails, insert without it.
 - Owner gallery: "Hide from slideshow" / "Show in slideshow" toggles `slideshow_approved` (owner already has full manage rights on their photos); approval queue when `hold_new`.
