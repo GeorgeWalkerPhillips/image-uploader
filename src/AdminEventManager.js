@@ -25,6 +25,7 @@ import { attributeNewEvent } from './services/referralService';
 import { QRCodeCanvas } from 'qrcode.react';
 import jsPDF from 'jspdf';
 import { PageSpinner } from './components/Spinner';
+import { LiveSlideshowPanel } from './components/LiveSlideshowPanel';
 import styles from './AdminEventManager.module.css';
 
 function AdminEventManager() {
@@ -651,6 +652,8 @@ function AdminEventManager() {
                       <FaTrash /> Delete
                     </button>
                   </div>
+
+                  <LiveSlideshowPanel event={event} />
                 </div>
               );
             })}

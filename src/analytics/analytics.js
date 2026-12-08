@@ -4,8 +4,8 @@
 //  - Nothing loads, and nothing is sent, until the visitor clicks Accept.
 //  - Nothing loads at all unless REACT_APP_GA4_ID / REACT_APP_META_PIXEL_ID
 //    are set, so local dev, tests and previews send no data.
-//  - Never track Wedding HQ (/hq), guest pages (/camera, /gallery) or guest
-//    event links (/?event=...). Guests are people at someone's wedding; they
+//  - Never track Wedding HQ (/hq), guest pages (/camera, /gallery), the
+//    slideshow screen (/live) or guest event links (/?event=...). Guests are people at someone's wedding; they
 //    never see ad tracking.
 //  - Only the path (plus utm_*/gclid for campaign attribution) is ever sent as
 //    the page URL, so event ids, payment references and invite tokens in the
@@ -25,7 +25,7 @@ const PIXEL_RE = /^\d{5,20}$/;
 export const isConfigured = () => GA4_RE.test(GA4_ID) || PIXEL_RE.test(META_PIXEL_ID);
 
 // Paths that are never tracked (prefix match on the path segment).
-const BLOCKED_PREFIXES = ['/hq', '/camera', '/gallery', '/reset-password'];
+const BLOCKED_PREFIXES = ['/hq', '/camera', '/gallery', '/live', '/reset-password'];
 const ALLOWED_PARAMS = /^(utm_[a-z_]+|gclid)$/i;
 
 export const isTrackablePath = (pathname, search = '') => {

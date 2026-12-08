@@ -25,6 +25,8 @@ import { BlogIndex, BlogPostPage } from './blog/Blog';
 import './App.css';
 
 const WeddingApp = React.lazy(() => import('./wedding/WeddingApp'));
+// The live slideshow screen is its own chunk: guests and organizers never load it.
+const LiveSlideshow = React.lazy(() => import('./live/LiveSlideshow'));
 
 function App() {
   return (
@@ -56,6 +58,16 @@ function App() {
         <Route path="/guides/:slug" element={<GuidePage />} />
         <Route path="/blog" element={<BlogIndex />} />
         <Route path="/blog/:slug" element={<BlogPostPage />} />
+        <Route
+          path="/live"
+          element={
+            // Public by design: access is the unguessable token in the URL
+            // fragment, re-checked by the slideshow_* RPCs on every call.
+            <Suspense fallback={<div style={{ position: 'fixed', inset: 0, background: '#000' }} />}>
+              <LiveSlideshow />
+            </Suspense>
+          }
+        />
         <Route
           path="/hq/*"
           element={

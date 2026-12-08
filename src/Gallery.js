@@ -4,6 +4,7 @@ import { toast } from 'react-toastify';
 import { FaChevronLeft, FaChevronRight, FaTimes, FaDownload, FaCheckSquare, FaThLarge, FaUserFriends } from 'react-icons/fa';
 import { supabase } from './supabaseClient';
 import { getPublicPhotoUrl, backfillThumbnail } from './services/uploadService';
+import { tierHasLiveSlideshow } from './services/pricingTiers';
 import { downloadPhotosAsZip } from './utils/downloadPhotos';
 import { BottomNav } from './components/BottomNav';
 import { UserBadge } from './components/UserBadge';
@@ -31,6 +32,12 @@ function Gallery() {
   const [selectedIds, setSelectedIds] = useState(new Set());
   const [downloading, setDownloading] = useState(false);
   const [viewMode, setViewMode] = useState('albums'); // 'albums' | 'all'
+  // Live slideshow moderation (owner only, eligible events only; see below).
+  const [slideshowEligible, setSlideshowEligible] = useState(false);
+  const [holdNew, setHoldNew] = useState(false);
+  const [hiddenIds, setHiddenIds] = useState(() => new Set());
+  const [dismissedIds, setDismissedIds] = useState(() => new Set());
+  const [showPending, setShowPending] = useState(false);
 
   const PHOTOS_PER_PAGE = 20;
 
@@ -133,9 +140,22 @@ function Gallery() {
     if (!window.confirm('Delete this photo? This cannot be undone.')) return;
 
     try {
+      // The slideshow variant's path is not part of the grid query (the column
+      // only exists after the live-slideshow migration), so for events that
+      // can have one, look it up now: leaving it behind would leak storage.
+      let displayPath = null;
+      if (slideshowEligible) {
+        const { data: row } = await supabase
+          .from('photos')
+          .select('display_path')
+          .eq('id', photoId)
+          .maybeSingle();
+        displayPath = row?.display_path || null;
+      }
+
       const { error: storageError } = await supabase.storage
         .from('event-photos')
-        .remove([storagePath, thumbPath].filter(Boolean));
+        .remove([storagePath, thumbPath, displayPath].filter(Boolean));
 
       if (storageError) throw storageError;
 
@@ -147,6 +167,12 @@ function Gallery() {
       if (dbError) throw dbError;
 
       setPhotos((prev) => prev.filter((p) => p.id !== photoId));
+      setHiddenIds((prev) => {
+        if (!prev.has(photoId)) return prev;
+        const next = new Set(prev);
+        next.delete(photoId);
+        return next;
+      });
       toast.success('Photo deleted');
     } catch (error) {
       toast.error('Failed to delete photo');
@@ -218,6 +244,83 @@ function Gallery() {
   }, [photos]);
 
   const isOwner = Boolean(user && eventOwnerId && user.id === eventOwnerId);
+
+  // ---- Live slideshow moderation (owner only) -----------------------------
+  // The grid query above never selects the new slideshow columns, so this
+  // gallery keeps working for every event even before the migration is
+  // applied. Only an owner of an eligible (paid Whole Reel) event reads them,
+  // through the separate queries below. UX only: RLS decides who may update.
+  useEffect(() => {
+    if (!isOwner || !eventId) {
+      setSlideshowEligible(false);
+      return undefined;
+    }
+    let cancelled = false;
+    (async () => {
+      try {
+        const { data: ev, error } = await supabase
+          .from('events')
+          .select('tier, is_paid')
+          .eq('id', eventId)
+          .single();
+        if (cancelled || error || !ev) return;
+        const eligible = ev.is_paid === true && tierHasLiveSlideshow(ev.tier);
+        setSlideshowEligible(eligible);
+        if (!eligible) return;
+        const { data: settings } = await supabase
+          .rpc('get_slideshow_settings', { p_event_id: eventId })
+          .single();
+        if (!cancelled && settings) setHoldNew(settings.hold_new === true);
+      } catch (err) {
+        console.error('Slideshow eligibility check failed:', err);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [isOwner, eventId]);
+
+  // Which photos are currently off the slideshow (hidden, or waiting for
+  // approval). Refreshed when more photos load. Capped by the server's row limit.
+  useEffect(() => {
+    if (!slideshowEligible || !eventId) return undefined;
+    let cancelled = false;
+    (async () => {
+      const { data, error } = await supabase
+        .from('photos')
+        .select('id')
+        .eq('event_id', eventId)
+        .eq('slideshow_approved', false);
+      if (cancelled || error || !data) return;
+      setHiddenIds(new Set(data.map((r) => r.id)));
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [slideshowEligible, eventId, photos.length]);
+
+  const setSlideshowApproved = async (photoId, approved) => {
+    const { error } = await supabase
+      .from('photos')
+      .update({ slideshow_approved: approved })
+      .eq('id', photoId)
+      .eq('event_id', eventId);
+    if (error) {
+      toast.error('Could not update the slideshow. Please try again.');
+      console.error('Error:', error);
+      return;
+    }
+    setHiddenIds((prev) => {
+      const next = new Set(prev);
+      if (approved) next.delete(photoId);
+      else next.add(photoId);
+      return next;
+    });
+    toast.success(approved ? 'Shown in slideshow' : 'Hidden from slideshow');
+  };
+
+  const pendingPhotos = photos.filter((p) => hiddenIds.has(p.id) && !dismissedIds.has(p.id));
+  const showQueue = slideshowEligible && holdNew && showPending;
 
   // Photos uploaded before thumbnails existed have none. When the event owner
   // opens the gallery, make them one at a time (each downloads its original
@@ -301,6 +404,37 @@ function Gallery() {
           🗑️
         </button>
       )}
+      {!selectMode && isOwner && slideshowEligible && (
+        <div className="slideshow-tile-actions">
+          {showQueue ? (
+            <>
+              <button
+                type="button"
+                className="slideshow-tile-btn slideshow-tile-btn-approve"
+                onClick={() => setSlideshowApproved(photo.id, true)}
+              >
+                Approve
+              </button>
+              <button
+                type="button"
+                className="slideshow-tile-btn"
+                onClick={() => setDismissedIds((prev) => new Set(prev).add(photo.id))}
+                title="Keep this photo off the slideshow"
+              >
+                Hide
+              </button>
+            </>
+          ) : (
+            <button
+              type="button"
+              className="slideshow-tile-btn"
+              onClick={() => setSlideshowApproved(photo.id, hiddenIds.has(photo.id))}
+            >
+              {hiddenIds.has(photo.id) ? 'Show in slideshow' : 'Hide from slideshow'}
+            </button>
+          )}
+        </div>
+      )}
     </div>
   );
 
@@ -333,6 +467,16 @@ function Gallery() {
                 {viewMode === 'albums' ? <FaThLarge /> : <FaUserFriends />}
                 {viewMode === 'albums' ? 'All' : 'Albums'}
               </button>
+              {slideshowEligible && holdNew && (
+                <button
+                  className="view-toggle-btn"
+                  onClick={() => setShowPending((v) => !v)}
+                  aria-pressed={showPending}
+                  title="Photos waiting for your approval before they appear on the slideshow"
+                >
+                  {showPending ? 'All photos' : `Awaiting approval (${pendingPhotos.length})`}
+                </button>
+              )}
               <button
                 className="select-toggle-btn"
                 onClick={toggleSelectMode}
@@ -359,6 +503,16 @@ function Gallery() {
           <PageSpinner />
         ) : photos.length === 0 ? (
           <p className="empty-text">No photos uploaded yet.</p>
+        ) : showQueue ? (
+          pendingPhotos.length === 0 ? (
+            <p className="empty-text">No photos are waiting for approval.</p>
+          ) : (
+            <div className="gallery-grid">
+              {pendingPhotos.map((photo) =>
+                renderPhotoTile(photo, photos.findIndex((p) => p.id === photo.id))
+              )}
+            </div>
+          )
         ) : viewMode === 'albums' ? (
           <>
             {albums.map((album) => (

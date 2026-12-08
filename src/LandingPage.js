@@ -21,6 +21,7 @@ import {
   TIERS,
   TIER_ORDER,
   weddingPlannerIncludedLine,
+  liveSlideshowLine,
   WEDDING_PLANNER,
   formatGuestCap,
   formatPhotoCap,
@@ -408,6 +409,9 @@ function LandingPage() {
                   <p>{formatGuestCap(tier.guestCap)}</p>
                   <p>{formatPhotoCap(tier.photosPerGuest)}</p>
                   {isFree && <p>One per account</p>}
+                  {liveSlideshowLine(tierKey) && (
+                    <p className={styles.pricingExtra}>{liveSlideshowLine(tierKey)}</p>
+                  )}
                   {weddingPlannerIncludedLine(tierKey) && (
                     <p className={styles.pricingExtra}>{weddingPlannerIncludedLine(tierKey)}</p>
                   )}
