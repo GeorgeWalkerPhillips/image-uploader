@@ -67,7 +67,8 @@
 
 .backLink {
   display: inline-block;
-  margin-top: 32px;
+  margin-top: 20px;
+  padding: 12px 0;
   color: #999;
   font-size: 13px;
   text-decoration: none;

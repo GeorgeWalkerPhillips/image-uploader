@@ -117,7 +117,9 @@
 
 .dateInputs {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  /* minmax(0, 1fr): a grid track never shrinks below its content's min-width by
+     default, and iOS Safari gives date inputs a wide intrinsic width. */
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: 12px;
   margin-bottom: 12px;
 }
@@ -125,6 +127,25 @@
 .dateInputs > div {
   display: flex;
   flex-direction: column;
+  min-width: 0;
+}
+
+/* iOS Safari renders date inputs with a native look, an intrinsic min-width and
+   (when empty) no height; normalise so they behave like the text inputs. */
+.eventForm input[type='date'] {
+  -webkit-appearance: none;
+  appearance: none;
+  display: block;
+  min-width: 0;
+  max-width: 100%;
+  min-height: 46px;
+  box-sizing: border-box;
+  text-align: left;
+}
+
+.eventForm input[type='date']::-webkit-date-and-time-value {
+  text-align: left;
+  min-height: 1.2em;
 }
 
 .dateInputs label {
@@ -381,7 +402,22 @@
   }
 
   .dateInputs {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* 16px stops iOS Safari zooming the page when a field is focused. */
+  .eventForm input,
+  .eventForm textarea,
+  .editMode input {
+    font-size: 16px;
+  }
+
+  .eventForm {
+    padding: 22px 18px;
+  }
+
+  .adminContainer {
+    padding: 24px 16px 64px;
   }
 
   .eventsGrid {
