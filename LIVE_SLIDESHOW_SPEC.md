@@ -18,24 +18,46 @@ Why build it:
 |---|---|
 | Taster (free) | No (see open question 5) |
 | Gathering (R179, 25 guests) | No |
-| **Big Day (R399, 50 guests)** | **Yes** |
-| **The Whole Reel (R999, 500 guests)** | **Yes** |
+| Big Day (R399, 50 guests) | No (see 1.1) |
+| **The Whole Reel (R999)** | **Yes: headline feature** |
 
-Rule, enforced in the database: `tier IN ('growth','unlimited') AND is_paid`.
-Reason: larger events are the ones with a screen; smaller ones are dinner parties.
+Rule, enforced in the database: `tier = 'unlimited' AND is_paid`. The rule lives in one SQL
+function (`tier_has_slideshow`) plus one flag in `pricingTiers.js`, so widening it to Big Day
+later is a one-line change, not a rebuild.
+
+### 1.1 Why Whole Reel only (decision 8 Dec, from production data)
+
+The first draft put the slideshow on Big Day and Whole Reel. That makes it a Big Day upsell
+but does nothing for the tier you want people buying, so it was dropped from Big Day. What the
+data says about the Whole Reel today (small numbers, so treat as signals not proof):
+
+- **No one has bought it at the current price.** All 3 paid "unlimited" events are from July
+  (before the Sept pricing rework), and none had any photos. Since the rework: 0 paid.
+- **It is the most-abandoned tier.** 8 Whole Reel events were created and never paid, more than
+  Big Day (5) or Gathering (6).
+- **Nobody needs its headline numbers yet.** Our biggest real event (the 28 Nov wedding, Big Day)
+  had 36 guests and 123 photos, well inside Big Day's 50 guests / 25 photos each. "500 guests"
+  is not a reason to pay R999 for most of our customers.
+
+So the Whole Reel needs a tangible, visible reason to exist. The slideshow is that, together
+with the Wedding Planner (R199 value) that is already included. Candidates to add alongside it,
+all cheap for us to run (not part of this spec, to be decided separately): longer photo
+retention, printable QR table cards, a "best of" download. Price (R999 vs lower) is a separate
+question to revisit after seeing buyer behaviour; the nudge emails can ask abandoners what
+stopped them.
 
 ## 2. How it works (user view)
 
 **Organizer** (admin page, event card, Big Day / Whole Reel only):
 1. Taps **Live slideshow → Turn on**. Gets a link and QR code, plus **Open on this device**.
 2. Opens the link on the venue laptop / TV browser. No login needed on the TV.
-3. Settings: **Hold new photos for my approval** (off by default), **Show guest names** (on), **Seconds per photo** (5/8/12).
+3. Settings: **Hold new photos for my approval** (off by default), **Seconds per photo** (5/8/12), **Show join QR on screen** (on). Guest names are never shown on screen.
 4. In the event gallery, every photo has **Hide from slideshow**. With approval on, a queue shows **Approve / Hide**.
 5. **Turn off / New link** revokes the old link instantly.
 
 **Display screen** (`/live`, full screen, black background):
 - Cross-fades through the event's photos. A photo that has just arrived jumps the queue and shows next; after that, everything loops.
-- Small, tasteful corner overlay: QR code + "Add your photos" + `valere.co.za` (the guest join link doubles as marketing).
+- **Join overlay, designed not to annoy** (decision 8 Dec: yes, but tasteful): the photos get the whole screen. A small frosted-glass chip (QR ~80px + "Add your photos") fades in at the bottom corner for ~10 seconds every couple of minutes, then fades away; in between, only a tiny, low-opacity `valere` wordmark stays in the opposite corner. Never over faces: it sits in a fixed corner with a soft shadow, no animation beyond the fade. The organizer can switch the QR off; the wordmark stays. With no photos yet, the QR is shown large and centred.
 - Keeps the screen awake, has a full-screen button, recovers by itself from Wi-Fi drops.
 - Empty state: a large QR code — "Scan to add the first photo".
 
@@ -53,7 +75,7 @@ table event_slideshows (                 -- RLS ON, NO policies: reachable only 
   event_id uuid primary key references events(id) on delete cascade,
   token text not null unique,            -- 64 hex (256 bit), generated server-side
   hold_new boolean not null default false,
-  show_names boolean not null default true,
+  show_qr boolean not null default true,
   seconds_per_photo int not null default 8 check (seconds_per_photo in (5,8,12)),
   created_at timestamptz not null default now(),
   revoked_at timestamptz                 -- set by "Turn off"; "New link" replaces token
@@ -75,9 +97,9 @@ Guests cannot update photos.
 | RPC | Callable by | Does |
 |---|---|---|
 | `enable_slideshow(p_event_id)` | authenticated owner | Checks `auth.uid() = events.created_by`, **non-anonymous**, `is_paid`, `tier_has_slideshow`. Creates the row or issues a new token (revoking the old). Returns the token. |
-| `get_slideshow_settings(p_event_id)` / `update_slideshow_settings(...)` | owner | Read/change the three settings; `revoked_at` handling. |
+| `get_slideshow_settings(p_event_id)` / `update_slideshow_settings(...)` | owner | Read/change the settings; `revoked_at` handling. |
 | `disable_slideshow(p_event_id)` | owner | Sets `revoked_at`. |
-| `slideshow_feed(p_token, p_after timestamptz, p_limit int)` | **anon** (the TV) | Re-checks everything on **every call**: token matches, not revoked, event still paid and eligible, event not past its expiry. Returns at most 50 rows: `id, display_path (or thumb_path fallback), uploader_name (only if show_names), uploaded_at`, only `slideshow_approved`. Plus the event name and the join URL. Returns nothing (not an error detail) for a bad token. |
+| `slideshow_feed(p_token, p_after timestamptz, p_limit int)` | **anon** (the TV) | Re-checks everything on **every call**: token matches, not revoked, event still paid and eligible, event not past its expiry. Returns at most 50 rows: `id, display_path (or thumb_path fallback), uploaded_at`, only `slideshow_approved`; never uploader names. Plus the event name, join URL and `show_qr` / `seconds_per_photo`. Returns nothing (not an error detail) for a bad token. |
 
 Because eligibility is re-checked in `slideshow_feed`, there is no way to get a working
 feed for a Taster/Gathering event even by calling the API directly.
@@ -92,7 +114,7 @@ feed for a Taster/Gathering event even by calling the API directly.
 - `noindex`; `/live` added to `BLOCKED_PREFIXES` in `src/analytics/analytics.js` (never tracked, like `/camera`); main bundle must not import it; absent from sitemap/robots/llms.
 
 ### 4.2 Organizer UI — `AdminEventManager.js` + `Gallery.js`
-- "Live slideshow" panel on eligible event cards; on ineligible ones show a one-line "Included with Big Day and The Whole Reel" (no dead button).
+- "Live slideshow" panel on eligible event cards; on ineligible ones show a one-line "Included with The Whole Reel" (no dead button). No upgrade path for existing events (decision 8 Dec: later).
 - Gallery: **Hide from slideshow** per photo (and an approval queue when `hold_new`).
 - Copy for the link: warns "anyone with this link can see your event's photos on screen — use New link to stop it".
 
@@ -104,7 +126,7 @@ feed for a Taster/Gathering event even by calling the API directly.
 - **Everything that deletes a photo must also remove `display_path`**: `deletePhoto` (client), `purge-expired-events` (Edge Function), and the zip archive step. Missing one leaks storage; this is the most likely bug, so it gets explicit tests.
 
 ### 4.4 Pricing and copy (sync points)
-- `pricingTiers.js`: add `liveSlideshow: true` for growth/unlimited; show it in the pricing cards, landing page and guides; `tier_has_slideshow()` (SQL) must match — add a test, like the existing price-sync checks.
+- `pricingTiers.js`: add `liveSlideshow: true` for unlimited only; show it in the pricing cards, landing page and guides; `tier_has_slideshow()` (SQL) must match — add a test, like the existing price-sync checks.
 - `CLAUDE.md`: add a "Live slideshow" section and the new sync point.
 - Public copy must stay true: no claims beyond "appears within seconds".
 
@@ -133,22 +155,24 @@ Per the agent order in `CLAUDE.md` (build → review → test), shipped in slice
 Roughly **1–1.5 weeks** of build time end to end. Nothing is deployed or applied without your say-so.
 
 ## 7. Done when
-- A Big Day event: enable → open link on a second device → upload from a phone → photo shows on the screen within ~10 s.
-- A Gathering/Taster event: cannot enable; calling `slideshow_feed` returns nothing even with a valid-looking token.
+- A Whole Reel event: enable → open link on a second device → upload from a phone → photo shows on the screen within ~10 s.
+- A Taster/Gathering/Big Day event: cannot enable; calling `slideshow_feed` returns nothing even with a valid-looking token.
 - Hide removes a photo from the screen within ~10 s; approval mode holds new photos until approved.
 - New link kills the old one immediately.
 - Delete / purge / archive leave no `.display.jpg` objects behind.
 - Display variant totals are within budget: ~300 photos ≈ 0.1–0.15 GB per screen per full pass.
 - No tests skipped or weakened; main bundle size unchanged (the screen is a lazy chunk).
 
-## 8. Open questions for you
+## 8. Decisions (8 Dec 2026)
 
-1. **Eligibility**: Big Day + Whole Reel only — agreed?
-2. **Upgrading an existing Gathering event.** Tier can't change after creation today (a billing-trigger rule). A paid "add slideshow" upgrade needs a new payment path. Leave for v2, or include?
-3. **Approval default**: off (my recommendation: less friction, fast Hide covers most risk) or on?
-4. **Branding overlay**: show the small `valere.co.za` + join-QR corner on every slideshow?
-5. **Taster/Gathering teaser**: a 10-minute preview to drive upgrades, or none in v1 (my recommendation: none)?
-6. **Names on screen**: default on (guests choose their display name already) or off?
+1. **Eligibility:** Whole Reel only for now (see 1.1). Revisit Big Day after the Whole Reel is rethought.
+2. **Upgrading existing events:** not now.
+3. **Approval mode:** off by default.
+4. **Join overlay:** yes, designed to be unobtrusive (section 2).
+5. **Taster/Gathering preview:** none.
+6. **Guest names on screen:** never shown.
+
+Still open: what else goes into the Whole Reel alongside the slideshow, and whether R999 is the right price (1.1).
 
 ## 9. Not in scope (v1)
 Music, video, photo reactions/likes, multiple screens with different filters, printing, a public "view-only guest gallery" link.
