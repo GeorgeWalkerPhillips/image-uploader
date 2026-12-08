@@ -2,6 +2,8 @@
   display: flex;
   flex-direction: column;
   height: 100vh;
+  /* dvh = the visible height on iOS Safari (100vh runs under its toolbar). */
+  height: 100dvh;
   padding-bottom: 70px;
 }
 
@@ -317,6 +319,7 @@
   align-items: center;
   justify-content: center;
   max-height: calc(100vh - 120px);
+  max-height: calc(100dvh - 120px);
 }
 
 .viewer-image {
