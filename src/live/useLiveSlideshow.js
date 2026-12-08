@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { getPublicPhotoUrl } from '../services/uploadService';
 import { fetchSlideshowInfo, fetchSlideshowFeed, fetchSlideshowIds } from './liveApi';
 

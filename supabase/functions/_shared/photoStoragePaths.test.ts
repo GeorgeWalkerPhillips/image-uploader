@@ -10,7 +10,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { photoStoragePaths, PHOTO_FILE_COLUMNS, THUMB_SUFFIX, DISPLAY_SUFFIX } from "./photoStoragePaths";
+import { photoStoragePaths, chunk, REMOVE_BATCH_SIZE, PHOTO_FILE_COLUMNS, THUMB_SUFFIX, DISPLAY_SUFFIX } from "./photoStoragePaths";
 
 const E = "11111111-1111-1111-1111-111111111111";
 
@@ -44,6 +44,43 @@ test("empty input and rows with no storage_path yield nothing", () => {
   assert.deepEqual(photoStoragePaths([{ storage_path: "" , display_path: ".display.jpg" }]), []);
 });
 
+test("with an eventId, foreign-folder and traversal paths are skipped, along with their variants", () => {
+  const O = "22222222-2222-2222-2222-222222222222";
+  const paths = photoStoragePaths(
+    [
+      { storage_path: `${E}/ok.jpg`, thumb_path: `${E}/ok.jpg.thumb.jpg` },
+      { storage_path: `${O}/theirs.jpg`, thumb_path: `${O}/theirs.jpg.thumb.jpg`, display_path: `${O}/theirs.jpg.display.jpg` },
+      { storage_path: `${E}/../${O}/theirs.jpg` },
+      { storage_path: `${E}/..x/a.jpg..` },
+      { storage_path: `${E}` },
+      { storage_path: `${E}x/a.jpg` },
+      { storage_path: `/${E}/a.jpg` },
+    ],
+    E
+  );
+  assert.deepEqual(paths, [`${E}/ok.jpg`, `${E}/ok.jpg.thumb.jpg`]);
+});
+
+test("an empty eventId skips everything rather than disabling the check", () => {
+  assert.deepEqual(photoStoragePaths([{ storage_path: `${E}/a.jpg` }], ""), []);
+});
+
+test("without an eventId behaviour is unchanged", () => {
+  assert.deepEqual(photoStoragePaths([{ storage_path: "OTHER/a.jpg" }]), ["OTHER/a.jpg"]);
+});
+
+test("chunk splits into batches of at most 1000 in order, losing nothing", () => {
+  assert.equal(REMOVE_BATCH_SIZE, 1000);
+  const items = Array.from({ length: 2501 }, (_, i) => i);
+  const b = chunk(items);
+  assert.deepEqual(b.map((x) => x.length), [1000, 1000, 501]);
+  assert.deepEqual(b.flat(), items);
+  assert.deepEqual(chunk(Array.from({ length: 1000 }, (_, i) => i)).length, 1);
+  assert.deepEqual(chunk([]), []);
+  assert.deepEqual(chunk([1, 2, 3], 2), [[1, 2], [3]]);
+  assert.throws(() => chunk([1], 0));
+});
+
 test("the purge query selects every column the path helper needs", () => {
   for (const col of ["storage_path", "thumb_path", "display_path", "file_name"]) {
     assert.ok(PHOTO_FILE_COLUMNS.split(",").map((c) => c.trim()).includes(col), `missing ${col}`);
@@ -53,7 +90,9 @@ test("the purge query selects every column the path helper needs", () => {
 const indexSrc = readFileSync("supabase/functions/purge-expired-events/index.ts", "utf8");
 
 test("purge-expired-events removes photos' files through the shared helper and selects display_path", () => {
-  assert.match(indexSrc, /photoStoragePaths\(photos\)/);
+  assert.match(indexSrc, /photoStoragePaths\(photos, event\.id\)/);
+  assert.match(indexSrc, /chunk\(storagePaths\)/);
+  assert.ok(!/\.remove\(storagePaths\)/.test(indexSrc), "must remove in batches");
   assert.match(indexSrc, /\.select\(PHOTO_FILE_COLUMNS\)/);
   assert.match(indexSrc, /from "\.\.\/_shared\/photoStoragePaths\.ts"/);
 });

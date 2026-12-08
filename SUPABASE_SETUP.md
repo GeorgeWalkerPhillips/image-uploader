@@ -213,6 +213,12 @@ file):
     (it now selects `display_path`). Then run `live-slideshow.verify.sql` (rolled back;
     result is the error text). Spec: `LIVE_SLIDESHOW_SPEC.md`. Rollback is in the file
     header. Needs `reviewer-security` before it is applied.
+32. `photos-storage-path-pin-2026-12.sql` — adds `photos_storage_path_in_event_folder`
+    (`storage_path` must be `<event_id>/<[A-Za-z0-9._-]+>`, `NOT VALID`) so a guest cannot insert
+    a photos row pointing at another event's file for the purge job to delete. Independent of
+    the other files; **run the PRE-CHECK query in its header first**, apply, and run the
+    commented `VALIDATE CONSTRAINT` step only once the check returns 0 rows. Rollback is in
+    the file header.
 
 Files 1-9 must be applied for the app to work — signup, event creation,
 guest joining, organizers seeing their own event's gallery, per-guest

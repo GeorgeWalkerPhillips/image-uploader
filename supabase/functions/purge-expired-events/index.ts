@@ -30,7 +30,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import JSZip from "https://esm.sh/jszip@3.10.1";
 import { sendEmail } from "../_shared/resend.ts";
 import { wrapEmail, emailHeading, emailButton, emailFootnote } from "../_shared/emailTemplate.ts";
-import { PHOTO_FILE_COLUMNS, photoStoragePaths } from "../_shared/photoStoragePaths.ts";
+import { PHOTO_FILE_COLUMNS, photoStoragePaths, chunk } from "../_shared/photoStoragePaths.ts";
 
 const PHOTOS_BUCKET = "event-photos";
 const ARCHIVES_BUCKET = "event-archives";
@@ -190,13 +190,21 @@ async function archiveAndPurgeEvent(event: { id: string; name: string; created_b
   // (live-slideshow-2026-12.sql) are public copies of the photo, so they go too. Both are
   // DB-constrained to "<storage_path>.thumb.jpg" / ".display.jpg". The zip above holds the
   // originals only; the derived variants are not archived.
-  const storagePaths = photoStoragePaths(photos);
-  const { error: removeError } = await supabaseAdmin.storage.from(PHOTOS_BUCKET).remove(storagePaths);
-  if (removeError) {
-    // Log but don't throw: the photos DB rows (deleted next) are the
-    // app's source of truth for what's "still there", and are removed
-    // regardless of whether every storage object above was cleaned up.
-    console.error(`Failed to remove some storage objects for event ${event.id}:`, removeError);
+  const storagePaths = photoStoragePaths(photos, event.id);
+  // Removed in batches of 1000 so a large event does not exceed request limits. A failed
+  // batch is logged and the rest continue, same as before.
+  const batches = chunk(storagePaths);
+  for (let i = 0; i < batches.length; i++) {
+    const { error: removeError } = await supabaseAdmin.storage.from(PHOTOS_BUCKET).remove(batches[i]);
+    if (removeError) {
+      // Log but don't throw: the photos DB rows (deleted next) are the
+      // app's source of truth for what's "still there", and are removed
+      // regardless of whether every storage object above was cleaned up.
+      console.error(
+        `Failed to remove storage batch ${i + 1}/${batches.length} (${batches[i].length} objects) for event ${event.id}:`,
+        removeError
+      );
+    }
   }
 
   const { error: deleteError } = await supabaseAdmin.from("photos").delete().eq("event_id", event.id);

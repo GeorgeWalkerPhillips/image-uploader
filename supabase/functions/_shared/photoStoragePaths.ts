@@ -19,13 +19,30 @@ export interface PhotoFileRow {
   display_path?: string | null;
 }
 
-export function photoStoragePaths(photos: PhotoFileRow[]): string[] {
+// Defence in depth for the purge (service role): with an eventId, a path outside
+// "<eventId>/" or containing ".." is never returned, even if a row somehow holds one
+// (photos-storage-path-pin-2026-12.sql pins this in the database too).
+export function photoStoragePaths(photos: PhotoFileRow[], eventId?: string): string[] {
   const out: string[] = [];
   for (const p of photos) {
     if (!p.storage_path) continue;
+    if (eventId !== undefined) {
+      if (!eventId || !p.storage_path.startsWith(`${eventId}/`) || p.storage_path.includes("..")) continue;
+    }
     out.push(p.storage_path);
     if (p.thumb_path && p.thumb_path === p.storage_path + THUMB_SUFFIX) out.push(p.thumb_path);
     if (p.display_path && p.display_path === p.storage_path + DISPLAY_SUFFIX) out.push(p.display_path);
   }
+  return out;
+}
+
+// Storage remove() takes a bounded list; large events (thousands of photos x 3 files)
+// are removed in batches of this size.
+export const REMOVE_BATCH_SIZE = 1000;
+
+export function chunk<T>(items: T[], size: number = REMOVE_BATCH_SIZE): T[][] {
+  if (!Number.isInteger(size) || size < 1) throw new Error("chunk size must be a positive integer");
+  const out: T[][] = [];
+  for (let i = 0; i < items.length; i += size) out.push(items.slice(i, i + size));
   return out;
 }
