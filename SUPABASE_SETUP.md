@@ -202,6 +202,17 @@ file):
     Apply after items 27 and 29, THEN deploy `paystack-initialize`, `paystack-webhook`,
     `paystack-verify` and `nudge-unpaid-events`. Rollback is in the file header.
     Needs `reviewer-security` before it is applied.
+31. `live-slideshow-2026-12.sql` — Live Slideshow (The Whole Reel only): `tier_has_slideshow()`,
+    the service/definer-only `event_slideshows` table, `photos.display_path` /
+    `slideshow_approved` / `slideshow_changed_at`, the photos BEFORE INSERT/UPDATE triggers
+    (guest inserts are never auto-approved when approval is on; owners can only change
+    `slideshow_approved`/`thumb_path`/`display_path` through the API), the seven slideshow
+    RPCs, and a fix so the orphan sweep (`list_orphan_event_photos()`) does not delete
+    `*.display.jpg` files. **Apply BEFORE deploying the frontend that writes `display_path`**
+    (the insert fails until the column exists) and BEFORE redeploying `purge-expired-events`
+    (it now selects `display_path`). Then run `live-slideshow.verify.sql` (rolled back;
+    result is the error text). Spec: `LIVE_SLIDESHOW_SPEC.md`. Rollback is in the file
+    header. Needs `reviewer-security` before it is applied.
 
 Files 1-9 must be applied for the app to work — signup, event creation,
 guest joining, organizers seeing their own event's gallery, per-guest
