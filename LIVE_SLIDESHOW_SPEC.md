@@ -1,0 +1,154 @@
+# Live Slideshow — spec (draft for approval)
+
+Status: **proposal, nothing built.** Written 8 Dec 2026 against the code on `main`.
+
+## 1. What and why
+
+As guests upload photos, they appear on a full-screen slideshow that the organizer
+puts on a TV or projector at the event. New photos show up within seconds.
+
+Why build it:
+- **Visible at the event.** Every guest sees the product working, which is free word of mouth.
+- **Upsell.** Today the step from Gathering (R179) to Big Day (R399) is only more guests and more photos each. This gives it a visible reason.
+- **Gives guests a reason to upload during the event** instead of afterwards.
+
+### Who gets it
+
+| Tier | Slideshow |
+|---|---|
+| Taster (free) | No (see open question 5) |
+| Gathering (R179, 25 guests) | No |
+| **Big Day (R399, 50 guests)** | **Yes** |
+| **The Whole Reel (R999, 500 guests)** | **Yes** |
+
+Rule, enforced in the database: `tier IN ('growth','unlimited') AND is_paid`.
+Reason: larger events are the ones with a screen; smaller ones are dinner parties.
+
+## 2. How it works (user view)
+
+**Organizer** (admin page, event card, Big Day / Whole Reel only):
+1. Taps **Live slideshow → Turn on**. Gets a link and QR code, plus **Open on this device**.
+2. Opens the link on the venue laptop / TV browser. No login needed on the TV.
+3. Settings: **Hold new photos for my approval** (off by default), **Show guest names** (on), **Seconds per photo** (5/8/12).
+4. In the event gallery, every photo has **Hide from slideshow**. With approval on, a queue shows **Approve / Hide**.
+5. **Turn off / New link** revokes the old link instantly.
+
+**Display screen** (`/live`, full screen, black background):
+- Cross-fades through the event's photos. A photo that has just arrived jumps the queue and shows next; after that, everything loops.
+- Small, tasteful corner overlay: QR code + "Add your photos" + `valere.co.za` (the guest join link doubles as marketing).
+- Keeps the screen awake, has a full-screen button, recovers by itself from Wi-Fi drops.
+- Empty state: a large QR code — "Scan to add the first photo".
+
+**Guests** are unaffected, apart from a slightly longer upload (see 4.3).
+
+## 3. Data model (new file `live-slideshow-2026-12.sql`, applied by hand, added to `SUPABASE_SETUP.md`)
+
+Follows the existing patterns (`event_discounts`: service/definer-only tables, RLS on, no client policies).
+
+```
+-- eligibility, single source of truth (mirrors pricingTiers.js; see sync points)
+function tier_has_slideshow(tier text) returns boolean   -- growth, unlimited
+
+table event_slideshows (                 -- RLS ON, NO policies: reachable only via the RPCs below
+  event_id uuid primary key references events(id) on delete cascade,
+  token text not null unique,            -- 64 hex (256 bit), generated server-side
+  hold_new boolean not null default false,
+  show_names boolean not null default true,
+  seconds_per_photo int not null default 8 check (seconds_per_photo in (5,8,12)),
+  created_at timestamptz not null default now(),
+  revoked_at timestamptz                 -- set by "Turn off"; "New link" replaces token
+)
+
+photos.display_path text                 -- ~1600px variant; CHECK pins it to storage_path || '.display.jpg'
+                                         -- (same trick as thumb_path, so a client can't point at another event's file)
+photos.slideshow_approved boolean not null default true
+                                         -- BEFORE INSERT trigger forces it to NOT hold_new for that event;
+                                         -- a guest can never insert themselves as approved
+```
+
+Event owner already has full manage rights on their photos
+(`event-owner-photos-fix.sql`), so hide/approve is an UPDATE of `slideshow_approved`.
+Guests cannot update photos.
+
+### RPCs (all `SECURITY DEFINER`, `search_path` pinned, `EXECUTE` revoked from `public`)
+
+| RPC | Callable by | Does |
+|---|---|---|
+| `enable_slideshow(p_event_id)` | authenticated owner | Checks `auth.uid() = events.created_by`, **non-anonymous**, `is_paid`, `tier_has_slideshow`. Creates the row or issues a new token (revoking the old). Returns the token. |
+| `get_slideshow_settings(p_event_id)` / `update_slideshow_settings(...)` | owner | Read/change the three settings; `revoked_at` handling. |
+| `disable_slideshow(p_event_id)` | owner | Sets `revoked_at`. |
+| `slideshow_feed(p_token, p_after timestamptz, p_limit int)` | **anon** (the TV) | Re-checks everything on **every call**: token matches, not revoked, event still paid and eligible, event not past its expiry. Returns at most 50 rows: `id, display_path (or thumb_path fallback), uploader_name (only if show_names), uploaded_at`, only `slideshow_approved`. Plus the event name and the join URL. Returns nothing (not an error detail) for a bad token. |
+
+Because eligibility is re-checked in `slideshow_feed`, there is no way to get a working
+feed for a Taster/Gathering event even by calling the API directly.
+
+## 4. Implementation
+
+### 4.1 Display screen — new lazy chunk `src/live/` (route `/live`)
+- Token travels in the **URL fragment** (`/live#t=<token>`), never sent to a server in a request line or logged by Vercel. Same pattern as the wedding invite links.
+- **Updates by polling** `slideshow_feed` every 6 s with `p_after = newest seen` (one small query). No Realtime needed: an anonymous screen cannot subscribe to a table it has no SELECT on, and polling keeps it simple and cheap. Realtime broadcast is a possible later upgrade for sub-second updates.
+- Preloads the next image before the cross-fade; keeps the last ~100 in memory; backs off on errors; shows a quiet "reconnecting" dot rather than an error screen.
+- `navigator.wakeLock` where supported (iOS 16.4+, Chrome, Smart TV browsers vary — see risks).
+- `noindex`; `/live` added to `BLOCKED_PREFIXES` in `src/analytics/analytics.js` (never tracked, like `/camera`); main bundle must not import it; absent from sitemap/robots/llms.
+
+### 4.2 Organizer UI — `AdminEventManager.js` + `Gallery.js`
+- "Live slideshow" panel on eligible event cards; on ineligible ones show a one-line "Included with Big Day and The Whole Reel" (no dead button).
+- Gallery: **Hide from slideshow** per photo (and an approval queue when `hold_new`).
+- Copy for the link: warns "anyone with this link can see your event's photos on screen — use New link to stop it".
+
+### 4.3 Upload pipeline — `uploadService.js`
+- **The display variant is the heart of the egress budget.** Originals average ~4.5 MB; 600px thumbnails look soft on a projector. Add a ~1600px, quality ~0.8 JPEG (~300–500 KB) at `<storage_path>.display.jpg`, recorded in `photos.display_path`.
+- Created **only when the event is eligible** (the client knows the tier), best-effort and after the main upload succeeds, so a failure never loses a photo. Guests on Taster/Gathering pay no extra cost.
+- Trade-off to accept: one extra ~400 KB upload per photo on a guest's mobile data, done in the background.
+- Photos without a variant (uploaded before this ships, or the variant failed): the owner's gallery backfills them, as it already does for thumbnails (`backfillThumbnail`); the feed falls back to the thumbnail (never the 4.5 MB original).
+- **Everything that deletes a photo must also remove `display_path`**: `deletePhoto` (client), `purge-expired-events` (Edge Function), and the zip archive step. Missing one leaks storage; this is the most likely bug, so it gets explicit tests.
+
+### 4.4 Pricing and copy (sync points)
+- `pricingTiers.js`: add `liveSlideshow: true` for growth/unlimited; show it in the pricing cards, landing page and guides; `tier_has_slideshow()` (SQL) must match — add a test, like the existing price-sync checks.
+- `CLAUDE.md`: add a "Live slideshow" section and the new sync point.
+- Public copy must stay true: no claims beyond "appears within seconds".
+
+## 5. Security and abuse (needs `reviewer-security`)
+
+| Risk | Mitigation |
+|---|---|
+| Leaked/forwarded link | 256-bit token, revocable and re-issuable by the owner; link only exposes approved slideshow photos for that one event; fragment keeps it out of logs. |
+| Tier bypass by calling the API | `enable_slideshow` **and** every `slideshow_feed` call check paid + tier in the database. |
+| Guest approves their own photo | `slideshow_approved` forced by trigger on insert; no guest UPDATE policy. |
+| Pointing `display_path` at someone else's file | CHECK constraint pins it to the row's own `storage_path`. |
+| Offensive photo on a big screen | Hide is one tap; optional approval mode; hidden photos vanish from the next poll (≤ 6 s). Note: the bucket is public-read by exact path, so *hiding is not deleting* — use delete to remove a file. |
+| Polling cost / scraping | One light query per screen every 6 s, limit 50 rows, token is unguessable; no listing endpoint. |
+| Expired events | Feed stops at the event expiry; purge job removes files. |
+
+## 6. Plan, order and effort
+
+Per the agent order in `CLAUDE.md` (build → review → test), shipped in slices, each safe on its own:
+
+1. **Backend** (`dev-backend`): SQL file, RPCs, trigger, constraint, SQL verify file; tests with fake clients. *~1–2 days.*
+2. **Upload variant + cleanup** (`dev-frontend`/`dev-backend`): display variant, delete/purge/zip paths, backfill. *~1–2 days.*
+3. **Display screen** (`dev-frontend`): `/live`, polling, preload, wake lock, overlay QR. *~2 days.*
+4. **Organizer UI + moderation** (`dev-frontend`): panel, settings, hide/approve. *~1–2 days.*
+5. **Pricing/copy + docs** and `reviewer-security`, `tester-regression`, `tester-ui` (iPhone profile for the admin; 1920×1080 for the display). *~1 day.*
+
+Roughly **1–1.5 weeks** of build time end to end. Nothing is deployed or applied without your say-so.
+
+## 7. Done when
+- A Big Day event: enable → open link on a second device → upload from a phone → photo shows on the screen within ~10 s.
+- A Gathering/Taster event: cannot enable; calling `slideshow_feed` returns nothing even with a valid-looking token.
+- Hide removes a photo from the screen within ~10 s; approval mode holds new photos until approved.
+- New link kills the old one immediately.
+- Delete / purge / archive leave no `.display.jpg` objects behind.
+- Display variant totals are within budget: ~300 photos ≈ 0.1–0.15 GB per screen per full pass.
+- No tests skipped or weakened; main bundle size unchanged (the screen is a lazy chunk).
+
+## 8. Open questions for you
+
+1. **Eligibility**: Big Day + Whole Reel only — agreed?
+2. **Upgrading an existing Gathering event.** Tier can't change after creation today (a billing-trigger rule). A paid "add slideshow" upgrade needs a new payment path. Leave for v2, or include?
+3. **Approval default**: off (my recommendation: less friction, fast Hide covers most risk) or on?
+4. **Branding overlay**: show the small `valere.co.za` + join-QR corner on every slideshow?
+5. **Taster/Gathering teaser**: a 10-minute preview to drive upgrades, or none in v1 (my recommendation: none)?
+6. **Names on screen**: default on (guests choose their display name already) or off?
+
+## 9. Not in scope (v1)
+Music, video, photo reactions/likes, multiple screens with different filters, printing, a public "view-only guest gallery" link.
