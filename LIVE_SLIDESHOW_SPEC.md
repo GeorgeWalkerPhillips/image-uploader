@@ -176,3 +176,35 @@ Still open: what else goes into the Whole Reel alongside the slideshow, and whet
 
 ## 9. Not in scope (v1)
 Music, video, photo reactions/likes, multiple screens with different filters, printing, a public "view-only guest gallery" link.
+
+## Appendix A. API contract (fixed; backend and frontend both build to this)
+
+Eligibility everywhere: `tier_has_slideshow(tier)` = `tier = 'unlimited'`, and the event must be `is_paid`.
+
+**Columns added to `photos`:**
+- `display_path text` — CHECK `display_path IS NULL OR display_path = storage_path || '.display.jpg'`.
+- `slideshow_approved boolean not null default true`.
+- `slideshow_changed_at timestamptz not null default now()` — existing rows backfilled to `uploaded_at`. A BEFORE INSERT trigger sets `slideshow_approved := NOT hold_new` of the event's slideshow row (true if none) and `slideshow_changed_at := now()`. A BEFORE UPDATE trigger bumps `slideshow_changed_at := now()` whenever `slideshow_approved` changes. A guest can never set `slideshow_approved = true` on insert (trigger overrides) and has no UPDATE right on photos.
+
+**`event_slideshows`** (RLS on, no policies, no grants): `event_id uuid pk -> events on delete cascade`, `token text not null unique` (64 hex), `hold_new boolean default false`, `seconds_per_photo int default 8 check in (5,8,12)`, `show_qr boolean default true`, `created_at`, `revoked_at timestamptz null`.
+
+**RPCs** (`SECURITY DEFINER`, `set search_path = public`, `REVOKE ALL FROM PUBLIC`, then GRANT as stated):
+
+| Function | Grant | Returns |
+|---|---|---|
+| `enable_slideshow(p_event_id uuid)` | authenticated | `text` (new token). Owner of the event, non-anonymous, `is_paid`, eligible, else raises. Creates the row or replaces the token and clears `revoked_at`. |
+| `get_slideshow_settings(p_event_id uuid)` | authenticated | one row `(enabled boolean, token text, hold_new boolean, seconds_per_photo int, show_qr boolean)`; owner only; `enabled = row exists and revoked_at is null`; token NULL when not enabled. |
+| `update_slideshow_settings(p_event_id uuid, p_hold_new boolean, p_seconds_per_photo int, p_show_qr boolean)` | authenticated | void; owner only. |
+| `disable_slideshow(p_event_id uuid)` | authenticated | void; owner only; sets `revoked_at`. |
+| `slideshow_info(p_token text)` | anon, authenticated | zero rows for any invalid/revoked/ineligible/unpaid/expired case, else one row `(event_id uuid, event_name text, seconds_per_photo int, show_qr boolean)`. |
+| `slideshow_feed(p_token text, p_since timestamptz default null)` | anon, authenticated | rows `(photo_id uuid, display_path text, thumb_path text, changed_at timestamptz)` of **approved** photos, newest `slideshow_changed_at` first, max 300; if `p_since` is given, only rows with `slideshow_changed_at > p_since`. Same validity checks as `slideshow_info` on every call; zero rows if invalid. |
+| `slideshow_ids(p_token text)` | anon, authenticated | `setof uuid`: ids of all approved photos (max 1000), for removal detection. Same validity checks. |
+
+"Expired" = past the event's `expiry_date` (use the same field the purge job uses). Never return uploader names or storage_path (originals).
+
+**Frontend behaviours**
+- Route `/live`, token read from `window.location.hash` (`#t=<token>`), lazy chunk in `src/live/`.
+- Polls `slideshow_feed(p_since = newest changed_at seen)` every 6 s and `slideshow_ids` every 60 s (drop removed ids). New photos play next, then the loop continues.
+- Image URL = `getPublicPhotoUrl(display_path || thumb_path)`.
+- Upload: for events with `tier === 'unlimited'` (and paid), after the main upload succeeds, best-effort create a 1600px/0.8 JPEG, upload to `<storage_path>.display.jpg`, then set `display_path` via UPDATE restricted to the owner... NOTE: guests cannot UPDATE photos, so the variant must be uploaded BEFORE the insert and `display_path` included in the INSERT (like `thumb_path`). If the variant fails, insert without it.
+- Owner gallery: "Hide from slideshow" / "Show in slideshow" toggles `slideshow_approved` (owner already has full manage rights on their photos); approval queue when `hold_new`.
