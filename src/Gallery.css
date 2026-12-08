@@ -429,3 +429,10 @@
     min-height: 44px;
   }
 }
+
+/* Narrow tiles: stack the two buttons so labels like "Approve" are never clipped. */
+@media (max-width: 480px) {
+  .slideshow-tile-actions {
+    flex-direction: column;
+  }
+}
