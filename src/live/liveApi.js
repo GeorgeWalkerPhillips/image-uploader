@@ -17,11 +17,22 @@ export const readTokenFromHash = (hash = window.location.hash) => {
   }
 };
 
+// supabase-js has no request timeout: on a flaky TV Wi-Fi a fetch can hang forever
+// and the polling loop would freeze. Time out so the existing backoff takes over.
+export const RPC_TIMEOUT_MS = 15000;
+const rpc = (name, args) => {
+  let timer;
+  const timeout = new Promise((_, reject) => {
+    timer = setTimeout(() => reject(new Error('slideshow request timed out')), RPC_TIMEOUT_MS);
+  });
+  return Promise.race([supabase.rpc(name, args), timeout]).finally(() => clearTimeout(timer));
+};
+
 const firstRow = (data) => (Array.isArray(data) ? data[0] || null : data || null);
 
 // -> null (invalid) | { eventId, eventName, secondsPerPhoto, showQr }
 export const fetchSlideshowInfo = async (token) => {
-  const { data, error } = await supabase.rpc('slideshow_info', { p_token: token });
+  const { data, error } = await rpc('slideshow_info', { p_token: token });
   if (error) throw error;
   const row = firstRow(data);
   if (!row) return null;
@@ -35,7 +46,7 @@ export const fetchSlideshowInfo = async (token) => {
 
 // -> [{ photo_id, display_path, thumb_path, changed_at }], newest first.
 export const fetchSlideshowFeed = async (token, since = null) => {
-  const { data, error } = await supabase.rpc('slideshow_feed', {
+  const { data, error } = await rpc('slideshow_feed', {
     p_token: token,
     p_since: since,
   });
@@ -45,7 +56,7 @@ export const fetchSlideshowFeed = async (token, since = null) => {
 
 // -> string[] of approved photo ids (max 1000 server-side).
 export const fetchSlideshowIds = async (token) => {
-  const { data, error } = await supabase.rpc('slideshow_ids', { p_token: token });
+  const { data, error } = await rpc('slideshow_ids', { p_token: token });
   if (error) throw error;
   return (Array.isArray(data) ? data : []).map((x) =>
     x && typeof x === 'object' ? Object.values(x)[0] : x

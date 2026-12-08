@@ -121,11 +121,11 @@ describe('Gallery live slideshow moderation', () => {
     await waitFor(() => expect(updates).toEqual([{ slideshow_approved: true }]));
   });
 
-  it('offers an Awaiting approval queue with Approve when new photos are held', async () => {
+  it('offers a Not on slideshow queue with Approve when new photos are held', async () => {
     settingsRow = { enabled: true, hold_new: true };
     hiddenRows = [{ id: 'p2' }];
     renderGallery();
-    await userEvent.click(await screen.findByRole('button', { name: /Awaiting approval \(1\)/ }));
+    await userEvent.click(await screen.findByRole('button', { name: /Not on slideshow \(1\)/ }));
     expect(screen.getAllByRole('button', { name: 'Approve' })).toHaveLength(1);
     await userEvent.click(screen.getByRole('button', { name: 'Approve' }));
     await waitFor(() => expect(updates).toEqual([{ slideshow_approved: true }]));
@@ -135,7 +135,7 @@ describe('Gallery live slideshow moderation', () => {
   it('has no approval queue when approval is off', async () => {
     renderGallery();
     await screen.findAllByRole('button', { name: 'Hide from slideshow' });
-    expect(screen.queryByRole('button', { name: /Awaiting approval/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Not on slideshow/ })).toBeNull();
   });
 
   it('deleting a photo also removes its display variant', async () => {

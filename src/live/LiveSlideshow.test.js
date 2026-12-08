@@ -99,7 +99,7 @@ describe('LiveSlideshow display', () => {
     await settle(6000);
     expect(handlers.slideshow_feed).toHaveBeenLastCalledWith({
       p_token: TOKEN,
-      p_since: '2026-12-08T10:02:00.123456Z',
+      p_since: '2026-12-08T10:01:55.123Z',
     });
     const n = handlers.slideshow_feed.mock.calls.length;
     await settle(6000);
@@ -146,6 +146,59 @@ describe('LiveSlideshow display', () => {
     expect(seen.has('https://cdn.test/c.display.jpg')).toBe(true);
     expect(seen.has('https://cdn.test/a.display.jpg')).toBe(true);
     expect(calls('slideshow_ids').length).toBeGreaterThanOrEqual(1);
+  });
+
+  it('swaps the photo on screen as soon as it is hidden, not at the end of its slot', async () => {
+    handlers.slideshow_feed.mockResolvedValueOnce({
+      data: [row('c', '2026-12-08T10:03:00Z'), row('b', '2026-12-08T10:02:00Z')],
+      error: null,
+    });
+    handlers.slideshow_ids.mockResolvedValue({ data: ['b'], error: null });
+    handlers.slideshow_info.mockResolvedValue({ data: [{ ...INFO, seconds_per_photo: 12 }], error: null });
+    render(<LiveSlideshow />);
+    await settle();
+    expect(shownSrc()).toContain('/c.');
+    await settle(10500); // ids poll at 10 s lands mid-slot (12 s): c must go now
+    expect(shownSrc()).toContain('/b.');
+  });
+
+  it('still drops a hidden photo when the ids list is full (1000 or more)', async () => {
+    handlers.slideshow_feed.mockResolvedValueOnce({
+      data: [row('c', '2026-12-08T10:03:00Z'), row('b', '2026-12-08T10:02:00Z')],
+      error: null,
+    });
+    const full = Array.from({ length: 1000 }, (_, i) => `other-${i}`);
+    handlers.slideshow_ids.mockResolvedValue({ data: [...full, 'b'], error: null });
+    render(<LiveSlideshow />);
+    await settle();
+    await settle(10000);
+    const seen = new Set();
+    for (let i = 0; i < 4; i += 1) {
+      await settle(8000);
+      seen.add(shownSrc());
+    }
+    expect(seen.has('https://cdn.test/c.display.jpg')).toBe(false);
+    expect(seen.has('https://cdn.test/b.display.jpg')).toBe(true);
+  });
+
+  it('a hung request times out and polling recovers', async () => {
+    handlers.slideshow_feed
+      .mockResolvedValueOnce({ data: [row('a', '2026-12-08T10:01:00Z')], error: null })
+      .mockImplementationOnce(() => new Promise(() => {})) // never settles
+      .mockResolvedValue({ data: [row('z', '2026-12-08T10:09:00Z')], error: null });
+    handlers.slideshow_ids.mockResolvedValue({ data: ['a', 'z'], error: null });
+    render(<LiveSlideshow />);
+    await settle();
+    expect(shownSrc()).toContain('/a.');
+    await settle(6000); // hung poll starts
+    await settle(15000); // times out, reconnecting dot, backoff
+    await settle(60000); // retries and gets z
+    const seen = new Set();
+    for (let i = 0; i < 4; i += 1) {
+      await settle(8000);
+      seen.add(shownSrc());
+    }
+    expect(seen.has('https://cdn.test/z.display.jpg')).toBe(true);
   });
 
   it('shows a calm unavailable screen for an invalid or revoked token', async () => {

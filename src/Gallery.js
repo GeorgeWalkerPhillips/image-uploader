@@ -419,9 +419,9 @@ function Gallery() {
                 type="button"
                 className="slideshow-tile-btn"
                 onClick={() => setDismissedIds((prev) => new Set(prev).add(photo.id))}
-                title="Keep this photo off the slideshow"
+                title="Keep this photo off the slideshow (clears it from this list for now)"
               >
-                Hide
+                Keep off
               </button>
             </>
           ) : (
@@ -472,9 +472,9 @@ function Gallery() {
                   className="view-toggle-btn"
                   onClick={() => setShowPending((v) => !v)}
                   aria-pressed={showPending}
-                  title="Photos waiting for your approval before they appear on the slideshow"
+                  title="Photos that are held for approval or hidden, so not on the slideshow"
                 >
-                  {showPending ? 'All photos' : `Awaiting approval (${pendingPhotos.length})`}
+                  {showPending ? 'All photos' : `Not on slideshow (${pendingPhotos.length})`}
                 </button>
               )}
               <button

@@ -7,6 +7,7 @@ export const IDS_INTERVAL_MS = 10000; // a hidden or removed photo leaves the sc
 export const MAX_BACKOFF_MS = 60000;
 export const MAX_ITEMS = 100; // keep only the newest ~100 in memory
 export const FADE_MS = 1200;
+export const SINCE_OVERLAP_MS = 5000;
 export const IDS_SERVER_LIMIT = 1000; // a full list may be truncated: never drop on it
 const PRELOAD_TIMEOUT_MS = 10000;
 const MAX_SKIPS = 5;
@@ -190,11 +191,27 @@ export function useLiveSlideshow(token) {
     };
 
     const applyIds = (ids, startedAt) => {
-      if (ids.length >= IDS_SERVER_LIMIT) return; // possibly truncated: do not guess
+      // slideshow_ids returns the newest 1000 approved photos and we hold at most
+      // MAX_ITEMS (100) of the newest, so anything we hold that is missing from
+      // the answer was hidden or deleted, even when the answer was truncated.
       const alive = new Set(ids);
+      let currentGone = false;
       for (let i = items.length - 1; i >= 0; i -= 1) {
         // A photo that arrived after this request began is not in its answer.
-        if (!alive.has(items[i].id) && items[i].seenAt < startedAt) removeAt(i);
+        if (!alive.has(items[i].id) && items[i].seenAt < startedAt) {
+          if (items[i].id === currentId) currentGone = true;
+          removeAt(i);
+        }
+      }
+      if (currentGone && items.length && !advancing) {
+        // The photo on screen was pulled: swap it now, not at the end of its slot.
+        if (playTimer !== null) {
+          clearTimeout(playTimer);
+          timers.delete(playTimer);
+          playTimer = null;
+        }
+        currentId = null;
+        advance();
       }
       setCount(items.length);
       if (!items.length) {
@@ -211,7 +228,10 @@ export function useLiveSlideshow(token) {
     const pollFeed = async () => {
       if (cancelled) return;
       try {
-        const rows = await fetchSlideshowFeed(token, since);
+        // Ask for a little before the newest row seen: a row committed late can carry an
+        // older timestamp. byId de-duplicates, so the overlap is harmless.
+        const sinceArg = since ? new Date(sinceMs - SINCE_OVERLAP_MS).toISOString() : null;
+        const rows = await fetchSlideshowFeed(token, sinceArg);
         if (cancelled) return;
         feedFailures = 0;
         setReconnecting(false);
