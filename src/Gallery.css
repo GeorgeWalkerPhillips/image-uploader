@@ -389,3 +389,50 @@
     justify-content: center;
   }
 }
+
+/* Live slideshow moderation (owner, Whole Reel events) */
+.slideshow-tile-actions {
+  display: flex;
+  gap: 4px;
+  margin-top: 4px;
+}
+
+.slideshow-tile-btn {
+  flex: 1;
+  min-width: 0;
+  min-height: 32px;
+  padding: 4px 6px;
+  border: 1px solid #d4d4d8;
+  border-radius: 8px;
+  background: #fff;
+  color: #333;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.2;
+  cursor: pointer;
+}
+
+.slideshow-tile-btn:hover {
+  background: #111;
+  border-color: #111;
+  color: #fff;
+}
+
+.slideshow-tile-btn-approve {
+  background: #111;
+  border-color: #111;
+  color: #fff;
+}
+
+@media (pointer: coarse) {
+  .slideshow-tile-btn {
+    min-height: 44px;
+  }
+}
+
+/* Narrow tiles: stack the two buttons so labels like "Approve" are never clipped. */
+@media (max-width: 480px) {
+  .slideshow-tile-actions {
+    flex-direction: column;
+  }
+}

@@ -1,4 +1,4 @@
-import { fitWithin, thumbPathFor, THUMB_MAX_EDGE } from './thumbnail';
+import { fitWithin, thumbPathFor, displayPathFor, THUMB_MAX_EDGE, DISPLAY_MAX_EDGE, DISPLAY_QUALITY } from './thumbnail';
 
 describe('thumbPathFor', () => {
   it('appends .thumb.jpg to the storage path (matches the DB CHECK constraint)', () => {
@@ -27,5 +27,19 @@ describe('fitWithin', () => {
     expect(fitWithin(0, 100)).toBeNull();
     expect(fitWithin(undefined, undefined)).toBeNull();
     expect(fitWithin(-5, 10)).toBeNull();
+  });
+});
+
+describe('displayPathFor', () => {
+  it('appends .display.jpg to the storage path (matches the DB CHECK constraint)', () => {
+    expect(displayPathFor('evt/123_abc_photo.jpg')).toBe('evt/123_abc_photo.jpg.display.jpg');
+  });
+});
+
+describe('display variant sizing', () => {
+  it('fits a 4000x3000 photo to 1600px on the long edge', () => {
+    expect(DISPLAY_MAX_EDGE).toBe(1600);
+    expect(DISPLAY_QUALITY).toBe(0.8);
+    expect(fitWithin(4000, 3000, DISPLAY_MAX_EDGE)).toEqual({ width: 1600, height: 1200 });
   });
 });

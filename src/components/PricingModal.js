@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { FaCheck } from 'react-icons/fa';
-import { TIERS, TIER_ORDER, formatGuestCap, formatPhotoCap, weddingPlannerIncludedLine } from '../services/pricingTiers';
+import { TIERS, TIER_ORDER, formatGuestCap, formatPhotoCap, weddingPlannerIncludedLine, liveSlideshowLine } from '../services/pricingTiers';
 import './PricingModal.css';
 
 const FEATURES = [
@@ -85,7 +85,7 @@ export function PricingModal({ isOpen, onClose, onSelectPlan, freeTierUsed }) {
                 </p>
 
                 <ul className="features">
-                  {[...FEATURES, weddingPlannerIncludedLine(tierKey)].filter(Boolean).map((feature) => (
+                  {[...FEATURES, liveSlideshowLine(tierKey), weddingPlannerIncludedLine(tierKey)].filter(Boolean).map((feature) => (
                     <li key={feature}>
                       <span className="check-badge">
                         <FaCheck className="check" />

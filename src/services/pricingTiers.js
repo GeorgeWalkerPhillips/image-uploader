@@ -48,6 +48,10 @@ export const TIERS = {
     // The Wedding Planner is included free with this tier. Display only: the
     // server grants the entitlement when the event is paid, not the client.
     includesWeddingPlanner: true,
+    // Live slideshow (guests' photos on a big screen). Display/UX only: the
+    // server decides, via tier_has_slideshow() in live-slideshow-2026-12.sql
+    // (tier = 'unlimited' AND is_paid). KEEP IN SYNC with that function.
+    liveSlideshow: true,
   },
 };
 
@@ -86,3 +90,13 @@ export const weddingPlannerIncludedLine = (tierKey) =>
   tierIncludesWeddingPlanner(tierKey)
     ? `${WEDDING_PLANNER.name} included (worth ${formatPrice(WEDDING_PLANNER.amountCents, WEDDING_PLANNER.currency).replace(/[\s\u00a0]/g, '').replace(/[,.]00$/, '')})`
     : null;
+
+// Does this tier include the live slideshow? UX only; the database re-checks
+// on every RPC (tier_has_slideshow). KEEP IN SYNC with that SQL function.
+export const tierHasLiveSlideshow = (tierKey) => TIERS[tierKey]?.liveSlideshow === true;
+
+// Feature-list line for tiers with the slideshow. Null for all other tiers.
+export const LIVE_SLIDESHOW_LINE =
+  "Live slideshow: guests' photos appear on a big screen as they're uploaded";
+export const liveSlideshowLine = (tierKey) =>
+  tierHasLiveSlideshow(tierKey) ? LIVE_SLIDESHOW_LINE : null;

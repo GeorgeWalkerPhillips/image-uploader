@@ -1,7 +1,7 @@
 import { isTrackablePath, sanitizedLocation, getConsent, trackEvent, trackPurchaseOnce } from './analytics';
 
 describe('isTrackablePath', () => {
-  test.each(['/hq', '/hq/schedule', '/camera', '/gallery', '/reset-password'])(
+  test.each(['/hq', '/hq/schedule', '/camera', '/gallery', '/live', '/live/', '/reset-password'])(
     'blocks %s',
     (p) => expect(isTrackablePath(p)).toBe(false)
   );

@@ -11,6 +11,13 @@ const mockEvents = { current: [] };
 
 jest.mock('./supabaseClient', () => ({
   supabase: {
+    // Only reached by the live slideshow panel of paid Whole Reel cards.
+    rpc: () => {
+      const result = { data: { enabled: false }, error: null };
+      const p = Promise.resolve(result);
+      p.single = () => Promise.resolve(result);
+      return p;
+    },
     from: () => ({
       select: () => ({
         eq: () => ({
@@ -35,7 +42,7 @@ jest.mock('./services/errorLogger', () => ({ logError: jest.fn() }));
 jest.mock('./services/referralService', () => ({ attributeNewEvent: jest.fn() }));
 jest.mock('./analytics/analytics', () => ({ trackEvent: jest.fn(), trackPurchaseOnce: jest.fn() }));
 jest.mock('./utils/downloadPhotos', () => ({ downloadPhotosAsZip: jest.fn() }));
-jest.mock('qrcode.react', () => ({ QRCodeCanvas: () => null }));
+jest.mock('qrcode.react', () => ({ QRCodeCanvas: () => null, QRCodeSVG: () => null }));
 jest.mock('jspdf', () => function jsPDF() {});
 jest.mock('./components/PricingModal', () => ({ PricingModal: () => null }));
 jest.mock('./components/UserBadge', () => ({ UserBadge: () => null }));
@@ -125,5 +132,21 @@ describe('recovery discount code', () => {
     renderAt('/admin?event=e1&code=abcdef0123456789abcdef0123456789');
     await userEvent.click(await screen.findByRole('button', { name: /complete payment/i }));
     await waitFor(() => expect(trackEvent).toHaveBeenCalledWith('begin_checkout', { tier: 'starter' }));
+  });
+});
+
+describe('live slideshow on event cards', () => {
+  it('shows the included-with line (no button) for events that are not paid Whole Reel', async () => {
+    mockEvents.current = [mkEvent('e1', { tier: 'growth', is_paid: true, payment_status: 'completed' })];
+    renderAt('/admin');
+    expect(await screen.findByText('Live slideshow is included with The Whole Reel')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Turn on' })).toBeNull();
+  });
+
+  it('offers Turn on for a paid Whole Reel event', async () => {
+    mockEvents.current = [mkEvent('e1', { tier: 'unlimited', is_paid: true, payment_status: 'completed' })];
+    renderAt('/admin');
+    expect(await screen.findByRole('button', { name: 'Turn on' })).toBeInTheDocument();
+    expect(screen.queryByText('Live slideshow is included with The Whole Reel')).toBeNull();
   });
 });

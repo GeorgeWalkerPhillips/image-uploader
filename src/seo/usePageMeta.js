@@ -6,13 +6,15 @@ import { useEffect } from 'react';
 // static JSON-LD graph in index.html describes the home page, so it is parked
 // while another page is open (each page then emits its own blocks).
 //
-// meta: { title, description, url, keywords?, ogType?, image: {url,width,height,alt} }
+// meta: { title, description, url, keywords?, ogType?, robots?, image: {url,width,height,alt} }
+// `robots` defaults to the indexable value; private pages (the /live slideshow screen)
+// pass 'noindex,nofollow'.
 export function buildMetaTags(meta) {
-  const { description, url, keywords, ogType = 'website', image, title } = meta;
+  const { description, url, keywords, ogType = 'website', image, title, robots = 'index,follow,max-image-preview:large' } = meta;
   const tags = [
     { sel: 'meta[name="description"]', tag: 'meta', key: { name: 'description' }, attr: 'content', value: description },
     ...(keywords ? [{ sel: 'meta[name="keywords"]', tag: 'meta', key: { name: 'keywords' }, attr: 'content', value: keywords }] : []),
-    { sel: 'meta[name="robots"]', tag: 'meta', key: { name: 'robots' }, attr: 'content', value: 'index,follow,max-image-preview:large' },
+    { sel: 'meta[name="robots"]', tag: 'meta', key: { name: 'robots' }, attr: 'content', value: robots },
     { sel: 'link[rel="canonical"]', tag: 'link', key: { rel: 'canonical' }, attr: 'href', value: url },
     { sel: 'meta[property="og:title"]', tag: 'meta', key: { property: 'og:title' }, attr: 'content', value: title },
     { sel: 'meta[property="og:description"]', tag: 'meta', key: { property: 'og:description' }, attr: 'content', value: description },

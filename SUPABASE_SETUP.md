@@ -202,6 +202,23 @@ file):
     Apply after items 27 and 29, THEN deploy `paystack-initialize`, `paystack-webhook`,
     `paystack-verify` and `nudge-unpaid-events`. Rollback is in the file header.
     Needs `reviewer-security` before it is applied.
+31. `live-slideshow-2026-12.sql` — Live Slideshow (The Whole Reel only): `tier_has_slideshow()`,
+    the service/definer-only `event_slideshows` table, `photos.display_path` /
+    `slideshow_approved` / `slideshow_changed_at`, the photos BEFORE INSERT/UPDATE triggers
+    (guest inserts are never auto-approved when approval is on; owners can only change
+    `slideshow_approved`/`thumb_path`/`display_path` through the API), the seven slideshow
+    RPCs, and a fix so the orphan sweep (`list_orphan_event_photos()`) does not delete
+    `*.display.jpg` files. **Apply BEFORE deploying the frontend that writes `display_path`**
+    (the insert fails until the column exists) and BEFORE redeploying `purge-expired-events`
+    (it now selects `display_path`). Then run `live-slideshow.verify.sql` (rolled back;
+    result is the error text). Spec: `LIVE_SLIDESHOW_SPEC.md`. Rollback is in the file
+    header. Needs `reviewer-security` before it is applied.
+32. `photos-storage-path-pin-2026-12.sql` — adds `photos_storage_path_in_event_folder`
+    (`storage_path` must be `<event_id>/<[A-Za-z0-9._-]+>`, `NOT VALID`) so a guest cannot insert
+    a photos row pointing at another event's file for the purge job to delete. Independent of
+    the other files; **run the PRE-CHECK query in its header first**, apply, and run the
+    commented `VALIDATE CONSTRAINT` step only once the check returns 0 rows. Rollback is in
+    the file header.
 
 Files 1-9 must be applied for the app to work — signup, event creation,
 guest joining, organizers seeing their own event's gallery, per-guest

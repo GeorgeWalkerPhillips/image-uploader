@@ -5,7 +5,13 @@ import {
   normalizeImage,
 } from '../utils/imageValidation';
 import { checkRateLimit } from '../utils/rateLimiter';
-import { createThumbnail, thumbPathFor } from '../utils/thumbnail';
+import {
+  createThumbnail,
+  thumbPathFor,
+  createDisplayVariant,
+  displayPathFor,
+} from '../utils/thumbnail';
+import { tierHasLiveSlideshow } from './pricingTiers';
 import { logError } from './errorLogger';
 import { grantEventAccess } from './eventAccessService';
 
@@ -162,7 +168,7 @@ export const uploadImage = async (
     stage = 'check_payment_and_photo_cap';
     const { data: event, error: eventError } = await supabase
       .from('events')
-      .select('photo_cap_per_guest, is_paid, payment_status, created_by')
+      .select('photo_cap_per_guest, is_paid, payment_status, created_by, tier')
       .eq('id', eventId)
       .single();
 
@@ -270,6 +276,32 @@ export const uploadImage = async (
       logError('uploadImage:thumbnail', thumbErr, { eventId, userId });
     }
 
+    // Live slideshow variant (~1600px), only for events that include the
+    // slideshow (tier read above, so no extra round trip). It must be uploaded
+    // BEFORE the insert and named in it: guests cannot UPDATE photos, so there
+    // is no "set display_path afterwards". Best-effort like the thumbnail: on
+    // any failure the photo is inserted without it and the feed falls back to
+    // the thumbnail. Other tiers skip this entirely.
+    let displayPath = null;
+    if (event?.is_paid === true && tierHasLiveSlideshow(event.tier)) {
+      stage = 'display_variant';
+      try {
+        const displayBlob = await createDisplayVariant(uploadFile);
+        const candidate = displayPathFor(storagePath);
+        const { error: displayError } = await uploadWithRetry(() =>
+          supabase.storage.from('event-photos').upload(candidate, displayBlob, {
+            cacheControl: '31536000',
+            contentType: 'image/jpeg',
+            upsert: false,
+          })
+        );
+        if (displayError) throw displayError;
+        displayPath = candidate;
+      } catch (displayErr) {
+        logError('uploadImage:displayVariant', displayErr, { eventId, userId });
+      }
+    }
+
     stage = 'db_insert';
     const { error: dbError } = await supabase.from('photos').insert({
       event_id: eventId,
@@ -282,12 +314,13 @@ export const uploadImage = async (
       height,
       uploader_name: uploaderName,
       thumb_path: thumbPath,
+      ...(displayPath ? { display_path: displayPath } : {}),
     });
 
     if (dbError) {
       await supabase.storage
         .from('event-photos')
-        .remove([storagePath, thumbPath].filter(Boolean));
+        .remove([storagePath, thumbPath, displayPath].filter(Boolean));
 
       throw dbError;
     }
@@ -332,11 +365,11 @@ export const getEventPhotos = async (eventId, limit = 50, offset = 0) => {
   }
 };
 
-export const deletePhoto = async (photoId, storagePath, thumbPath = null) => {
+export const deletePhoto = async (photoId, storagePath, thumbPath = null, displayPath = null) => {
   try {
     const { error: storageError } = await supabase.storage
       .from('event-photos')
-      .remove([storagePath, thumbPath].filter(Boolean));
+      .remove([storagePath, thumbPath, displayPath].filter(Boolean));
 
     if (storageError) throw storageError;
 

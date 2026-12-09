@@ -421,7 +421,12 @@
   }
 
   .eventsGrid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .eventCard {
+    min-width: 0;
+    padding: 20px 16px;
   }
 
   .actionBtn {

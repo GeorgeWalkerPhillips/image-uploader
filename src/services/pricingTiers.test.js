@@ -4,6 +4,8 @@ import {
   WEDDING_PLANNER,
   tierIncludesWeddingPlanner,
   weddingPlannerIncludedLine,
+  tierHasLiveSlideshow,
+  liveSlideshowLine,
 } from './pricingTiers';
 
 describe('Wedding Planner price', () => {
@@ -28,5 +30,28 @@ describe('Wedding Planner included with a tier', () => {
     expect(TIERS.unlimited.amountCents).toBe(99900);
     expect(TIERS.unlimited.guestCap).toBe(500);
     expect(TIERS.unlimited.photosPerGuest).toBe(50);
+  });
+});
+
+describe('Live slideshow', () => {
+  it('is included only with the unlimited tier', () => {
+    expect(TIER_ORDER.filter(tierHasLiveSlideshow)).toEqual(['unlimited']);
+    expect(tierHasLiveSlideshow('nope')).toBe(false);
+    expect(tierHasLiveSlideshow(undefined)).toBe(false);
+  });
+
+  it('has a plain feature line for unlimited only, without overclaiming', () => {
+    expect(liveSlideshowLine('unlimited')).toMatch(/live slideshow/i);
+    expect(liveSlideshowLine('unlimited')).not.toMatch(/instant/i);
+    ['free', 'starter', 'growth'].forEach((k) => expect(liveSlideshowLine(k)).toBeNull());
+  });
+
+  it('does not change prices or caps', () => {
+    expect(TIER_ORDER.map((k) => [TIERS[k].amountCents, TIERS[k].guestCap, TIERS[k].photosPerGuest])).toEqual([
+      [0, 5, 5],
+      [17900, 25, 15],
+      [39900, 50, 25],
+      [99900, 500, 50],
+    ]);
   });
 });
