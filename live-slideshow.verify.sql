@@ -76,6 +76,7 @@ begin
 
   -- ---- setup as service role
   perform set_config('request.jwt.claims', v_svc, true);
+  perform set_config('request.jwt.claim.role', 'service_role', true); -- auth.role() reads this first; try_as() leaves it stale
   perform set_config('request.jwt.claim.role', 'service_role', true);
 
   insert into public.events (name, start_date, end_date, expiry_date, created_by, tier,
@@ -183,6 +184,7 @@ begin
   v_r := pg_temp.try_as('authenticated', v_claims_owner, format('select public.update_slideshow_settings(%L, null, 7, null)', v_ev));
   if v_r not in ('22023') then v_fail := v_fail || 'seconds_per_photo=7 not rejected -> ' || v_r || '; '; end if;
   perform set_config('request.jwt.claims', v_svc, true);
+  perform set_config('request.jwt.claim.role', 'service_role', true); -- auth.role() reads this first; try_as() leaves it stale
   perform set_config('request.jwt.claim.sub', '', true);
 
   -- ---- (5) photos: insert trigger, display_path CHECK
@@ -217,6 +219,7 @@ begin
   perform set_config('request.jwt.claim.sub', v_owner::text, true);
   perform public.update_slideshow_settings(v_ev, true, null, null);
   perform set_config('request.jwt.claims', v_svc, true);
+  perform set_config('request.jwt.claim.role', 'service_role', true); -- auth.role() reads this first; try_as() leaves it stale
   perform set_config('request.jwt.claim.sub', '', true);
   insert into public.photos (event_id, uploaded_by, storage_path, file_name, file_size, mime_type, slideshow_approved, slideshow_changed_at)
   values (v_ev, v_guest, v_ev || '/d-' || v_tag || '.jpg', 'd.jpg', 1, 'image/jpeg', true, '2001-01-01') returning id into v_p3;
@@ -283,11 +286,13 @@ begin
   if v_n <> 1 then v_fail := v_fail || 'could not restore paid event for next checks (billing trigger?); '; end if;
 
   -- non-unlimited tier
-  update public.events set tier = 'growth' where id = v_ev;
-  select (select count(*) from public.slideshow_info(v_tok)) + (select count(*) from public.slideshow_feed(v_tok, null))
-       + (select count(*) from public.slideshow_ids(v_tok)) into v_n;
+  -- (The billing trigger forbids changing an event's tier after creation, even for service_role,
+  --  so use the paid GROWTH event with a hand-inserted row instead.)
+  insert into public.event_slideshows (event_id, token) values (v_ev_gr, pg_catalog.repeat('a', 64));
+  select (select count(*) from public.slideshow_info(pg_catalog.repeat('a', 64))) + (select count(*) from public.slideshow_feed(pg_catalog.repeat('a', 64), null))
+       + (select count(*) from public.slideshow_ids(pg_catalog.repeat('a', 64))) into v_n;
   if v_n <> 0 then v_fail := v_fail || 'non-unlimited tier still served; '; end if;
-  update public.events set tier = 'unlimited' where id = v_ev;
+  delete from public.event_slideshows where event_id = v_ev_gr;
 
   -- expired
   update public.events set expiry_date = now() - interval '1 minute' where id = v_ev;
@@ -301,6 +306,7 @@ begin
   perform set_config('request.jwt.claim.sub', v_owner::text, true);
   v_tok2 := public.enable_slideshow(v_ev);
   perform set_config('request.jwt.claims', v_svc, true);
+  perform set_config('request.jwt.claim.role', 'service_role', true); -- auth.role() reads this first; try_as() leaves it stale
   perform set_config('request.jwt.claim.sub', '', true);
   select count(*) into v_n from public.slideshow_info(v_tok);
   if v_tok2 = v_tok or v_n <> 0 then v_fail := v_fail || 'old token still works after New link; '; end if;
@@ -312,6 +318,7 @@ begin
   select count(*) into v_n from public.get_slideshow_settings(v_ev) s where not s.enabled and s.token is null;
   if v_n <> 1 then v_fail := v_fail || 'disabled settings should hide the token; '; end if;
   perform set_config('request.jwt.claims', v_svc, true);
+  perform set_config('request.jwt.claim.role', 'service_role', true); -- auth.role() reads this first; try_as() leaves it stale
   perform set_config('request.jwt.claim.sub', '', true);
   select count(*) into v_n from public.slideshow_info(v_tok2);
   if v_n <> 0 then v_fail := v_fail || 'revoked token still works; '; end if;
@@ -324,6 +331,7 @@ begin
   select count(*) into v_n from public.get_slideshow_settings(v_ev_gr) s where not s.enabled and s.token is null;
   if v_n <> 1 then v_fail := v_fail || 'get_slideshow_settings for never-enabled event wrong; '; end if;
   perform set_config('request.jwt.claims', v_svc, true);
+  perform set_config('request.jwt.claim.role', 'service_role', true); -- auth.role() reads this first; try_as() leaves it stale
   perform set_config('request.jwt.claim.sub', '', true);
 
   -- ---- (11) orphan sweep helper counts display files as referenced
