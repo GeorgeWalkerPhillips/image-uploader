@@ -22,6 +22,9 @@
 .text {
   flex: 1 1 260px;
   margin: 0;
+  /* Explicit: the global `p { color }` rule in App.css beats inheriting from .banner,
+     which made this text dark-on-dark and unreadable. */
+  color: #fff;
 }
 
 .text a {
